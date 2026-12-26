@@ -88,3 +88,8 @@ class Workspace(unittest.TestCase):
         link_layout(self.source, self.work, template=cfg, top="NEW", update=True)
         self.assertEqual(manifest.with_suffix(".json.bak").read_bytes(), old)
         self.assertEqual(project(manifest).config["top"], "NEW")
+
+    def test_same_stem(self):
+        other = self.source.parent.parent / self.source.name
+        other.symlink_to(self.source)
+        self.assertNotEqual(link_layout(other, self.work), link_layout(self.source, self.work))

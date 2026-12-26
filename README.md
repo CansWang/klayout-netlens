@@ -58,7 +58,7 @@ netlens open ota --check
 netlens open ota
 ```
 
-You can now run `netlens open ota` from any directory. Without `--name`, NetLens uses the filename without its extension. Both absolute and relative paths work. For a layout from another tool, paste this block into Bash and enter the file path and profile when prompted.
+You can now run `netlens open ota` from any directory. Without `--name`, NetLens uses the filename without its extension. For collisions it appends the run directory and, if needed, a number. An explicit nickname is never reassigned. Both absolute and relative paths work. For a layout from another tool, paste this block into Bash and enter the file path and profile when prompted.
 
 ```sh
 netlens profiles

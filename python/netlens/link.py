@@ -18,6 +18,35 @@ def live_path(path):
     return clean
 
 
+def default_name(root, layout, link_name):
+    """Prefer a prior registration, even if the original short name was freed."""
+    stem = layout.stem
+    prefix = f"{stem}-{layout.parent.name or 'run'}"
+    first_free = None
+    # Inspect only names this policy could have generated.
+    candidates = [stem, prefix]
+    if root.is_dir():
+        candidates.extend(sorted(p.name for p in root.iterdir()
+                                 if p.name.startswith(prefix + "-")
+                                 and p.name[len(prefix)+1:].isdigit()))
+    for candidate in candidates:
+        folder = root / candidate
+        if folder.is_symlink():
+            continue
+        if not folder.exists():
+            first_free = first_free or candidate
+            continue
+        link = folder / link_name
+        if link.is_symlink() and live_path(link.readlink()) == layout:
+            return candidate
+    if first_free:
+        return first_free
+    n = 2
+    while (root / f"{prefix}-{n}").exists() or (root / f"{prefix}-{n}").is_symlink():
+        n += 1
+    return f"{prefix}-{n}"
+
+
 def differences(old, new):
     return ", ".join(sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k)))
 
@@ -54,11 +83,11 @@ def link_layout(layout, workspace, *, name=None, template=None, circuit=None, pr
     layout = live_path(layout)
     if not layout.is_file() or layout.suffix.lower() not in (".gds", ".gdsii"):
         raise ValueError(f"Expected an existing .gds or .gdsii file: {layout}")
-    name = layout.stem if name is None else name
+    root = workspace.expanduser().absolute()
+    name = default_name(root, layout, layout.name) if name is None else name
     if not name or name in (".", "..") or Path(name).name != name:
         raise ValueError("Use a single folder name for --name")
     cfg = linked_config(layout, template, circuit, profile, top)
-    root = workspace.expanduser().absolute()
     folder = root / name
     link = folder / layout.name
     manifest = folder / "project.json"

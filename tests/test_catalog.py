@@ -135,3 +135,15 @@ class Catalog(unittest.TestCase):
         manifest.write_text(manifest.read_text().replace("Inverter", "Custom"))
         self.assertIn("Local edits", self.invoke("update", "sample", error=True))
         self.assertIn("Custom", manifest.read_text())
+
+    def test_run_names(self):
+        self.invoke("add", self.gds, "--pdk", "template")
+        for parent, expected in (("a/job", "sample-job"), ("b/job", "sample-job-2")):
+            other = self.base / parent / self.gds.name
+            other.parent.mkdir(parents=True)
+            shutil.copy(self.gds, other)
+            self.invoke("add", other, "--pdk", "template")
+            self.assertEqual(catalog.target(expected).readlink(), other)
+        self.invoke("remove", "sample")
+        self.assertIn("sample-job-2", self.invoke("add", other, "--pdk", "template"))
+        self.assertEqual(catalog.target("sample-job-2").readlink(), other)

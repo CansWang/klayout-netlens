@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
-from .link import linked_config, live_path, differences
+from .link import linked_config, live_path, differences, default_name
 from .model import project, read
 
 CHECKOUT = Path(__file__).resolve().parents[2]
@@ -102,7 +102,7 @@ def add(layout, pdk, name=None, template=None, circuit=None, top=None):
     layout = live_path(layout)
     if not layout.is_file() or layout.suffix.lower() not in (".gds", ".gdsii"):
         raise ValueError(f"Expected an existing GDS file: {layout}")
-    folder = directory(layout.stem if name is None else name)
+    folder = directory(default_name(root(), layout, "layout.gds") if name is None else name)
     profile = resolve_pdk(pdk)
     native = technology(profile)
     config = linked_config(layout, template, circuit, profile, top, allow_bare_profile=True)
