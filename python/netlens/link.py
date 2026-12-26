@@ -54,12 +54,24 @@ def differences(old, new):
 def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile=False, nickname=None):
     """Translate a template's relative paths into stable references to its inputs."""
     if template is None:
-        adjacent = layout.with_name("project.json")
-        if adjacent.is_file():
-            cfg = read(adjacent)
-            if isinstance(cfg, dict) and isinstance(cfg.get("layout"), str):
-                if (adjacent.parent / cfg["layout"]).resolve() == layout.resolve():
-                    template = adjacent
+        for adjacent in (layout.with_name(layout.name + ".netlens.json"), layout.with_name("project.json")):
+            if not adjacent.is_file():
+                continue
+            try:
+                cfg = read(adjacent)
+            except (OSError, ValueError) as exc:
+                if adjacent.name != "project.json":
+                    raise ValueError(f"Invalid {adjacent}: {exc}") from exc
+                print(f"Skipping unreadable adjacent {adjacent}: {exc}", file=sys.stderr)
+                continue
+            if (isinstance(cfg, dict) and isinstance(cfg.get("layout"), str)
+                    and isinstance(cfg.get("circuit"), dict)
+                    and {"technology", "top"} <= cfg.keys()
+                    and (adjacent.parent / cfg["layout"]).resolve() == layout.resolve()):
+                template = adjacent
+                break
+            if adjacent.name != "project.json":
+                raise ValueError(f"Expected a matching NetLens project in {adjacent}")
     if template is None:
         if circuit or (profile and not allow_bare_profile) or top:
             raise ValueError("Supply --template to override circuit, technology or top")

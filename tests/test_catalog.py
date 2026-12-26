@@ -157,3 +157,16 @@ class Catalog(unittest.TestCase):
         template.write_text(template.read_text().replace("Inverter", "Revision B"))
         self.invoke("update", "sample")
         self.assertIn("Revision B", catalog.target("sample").read_text())
+
+    def test_adjacent_discovery(self):
+        generic = self.run / "project.json"
+        for text in ("not json", '{"layout":"sample.gds","tool":"other"}'):
+            generic.write_text(text)
+            self.invoke("add", self.gds, "--pdk", "template")
+            self.assertEqual(catalog.target("sample").name, "layout.gds")
+            self.invoke("remove", "sample")
+        sidecar = self.run / "sample.gds.netlens.json"
+        sidecar.write_text(EXAMPLE.with_name("project.json").read_text().replace("routing.gds","sample.gds"))
+        shutil.copy(EXAMPLE.with_name("inverter.sp"), self.run)
+        self.invoke("add", self.gds, "--pdk", "template")
+        self.assertIn(str(sidecar), self.invoke("info", "sample"))
