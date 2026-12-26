@@ -190,3 +190,11 @@ class Catalog(unittest.TestCase):
                     readback.read(str(link))
                     self.assertEqual(readback.top_cell().name, "INV")
                 self.invoke("remove", "layout")
+
+    def test_deleted_link_message(self):
+        from netlens.link import link_layout
+        manifest = link_layout(self.gds, self.base / "links", template=EXAMPLE.with_name("project.json"))
+        self.gds.unlink()
+        message = self.invoke("--check", manifest, error=True)
+        self.assertIn("sample.gds", message)
+        self.assertNotIn("Traceback", message)
