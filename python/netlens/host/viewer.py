@@ -53,12 +53,10 @@ class Inspector:
         bar.addWidget(self.search)
         bar.addWidget(self.keep)
         box.addLayout(bar)
-        scroll = pya.QScrollArea(panel)
-        scroll.widgetResizable = True
-        self.canvas = Canvas(scroll, drawing, self.select)
-        self.canvas.toolTip = "Ctrl-click to add or remove a highlight. Escape clears highlights."
-        scroll.setWidget(self.canvas)
-        box.addWidget(scroll, 1)
+        self.canvas = Canvas(panel, drawing, self.select)
+        self.canvas.toolTip = ("Wheel to zoom at the pointer. Middle-drag to pan. "
+                               "Ctrl-click toggles highlights. Escape clears them.")
+        box.addWidget(self.canvas, 1)
         self.info = pya.QLabel(panel)
         self.info.textFormat = pya.Qt.RichText
         self.info.setAlignment(pya.Qt.AlignCenter)
@@ -68,11 +66,13 @@ class Inspector:
         controls = pya.QHBoxLayout()
         self.auto = pya.QCheckBox("Auto zoom", panel)
         self.auto.checked = True
+        self.fit_schematic = pya.QPushButton("Fit schematic", panel)
+        self.fit_schematic.clicked += self.canvas.fit_drawing
         self.fit = pya.QPushButton("Fit layout", panel)
         self.clear = pya.QPushButton("Clear", panel)
         self.fit.clicked += self.fit_all
         self.clear.clicked += self.reset
-        for button in (self.auto, self.fit, self.clear):
+        for button in (self.auto, self.fit_schematic, self.fit, self.clear):
             controls.addWidget(button)
         box.addLayout(controls)
         self.dock.setWidget(panel)

@@ -178,6 +178,7 @@ def test_gui():
     assert list(panel.canvas.selected) == [("X_M3_M4", "M1")], panel.info.text
     print("PASS reverse_poly", flush=True)
     check_multi_select(panel, window)
+    check_wheel(panel, window)
     with TemporaryDirectory() as tmp:
         from netlens.link import linked_config
         live = Path(tmp) / "live.gds"
@@ -220,6 +221,72 @@ def test_gui():
         events()
         assert window.views() == count and panel.routes["OUT"].status == "matched"
         print("PASS live_reload, switch_back", flush=True)
+
+
+def check_wheel(panel, window):
+    canvas = panel.canvas
+    panel.auto.checked = False
+    click(canvas, 114, 390)
+    click(canvas, 220, 444, ctrl=True)
+    selected = canvas.selected.copy()
+    initial = canvas.placement()
+    layout = panel.view.box()
+    left, top, scale = initial
+    anchor = pya.QPointF(left + 114*scale, top + 390*scale)
+
+    def wheel(angle, pixels=0):
+        event = pya.QWheelEvent(anchor, anchor, pya.QPoint(0, pixels), pya.QPoint(0, angle),
+                                pya.Qt.NoButton, pya.Qt.NoModifier, pya.Qt.NoScrollPhase, False)
+        pya.QApplication.sendEvent(canvas, event)
+        events()
+        x, y, z = canvas.placement()
+        assert abs(x + 114*z - anchor.x) < 0.01 and abs(y + 390*z - anchor.y) < 0.01
+        assert panel.view.box() == layout and canvas.selected == selected
+        assert len(panel.markers) == 105 and canvas.renderer().isValid()
+
+    wheel(120)
+    assert abs(canvas.placement()[2] / scale - 1.25) < 0.001
+    wheel(-120)
+    assert canvas.placement() == initial
+    wheel(-120)
+    assert canvas.placement() == initial
+    wheel(120 * 32)
+    assert canvas.zoom == 16
+    wheel(120)
+    assert canvas.zoom == 16
+    wheel(-120 * 32)
+    assert canvas.placement() == initial
+    wheel(0, 50)
+    assert 1 < canvas.zoom < 1.25
+    wheel(360)
+    print("PASS wheel_anchor, wheel_limits, pixel_scroll, independent_zoom", flush=True)
+    if "NETLENS_SHOTS" in os.environ:
+        assert window.grab().save(os.environ["NETLENS_SHOTS"] + "/zoom.png")
+    before = canvas.placement()
+    moved = pya.QPointF(anchor.x + 47, anchor.y - 38)
+    middle, none = pya.Qt.MiddleButton, pya.Qt.NoButton
+    for kind, point, button, buttons in [
+            (pya.QEvent.MouseButtonPress, anchor, middle, middle),
+            (pya.QEvent.MouseMove, moved, none, middle),
+            (pya.QEvent.MouseButtonRelease, moved, middle, none)]:
+        event = pya.QMouseEvent(kind, point, button, buttons, pya.Qt.NoModifier)
+        pya.QApplication.sendEvent(canvas, event)
+        events()
+    x, y, z = canvas.placement()
+    assert abs(x-before[0]-47) < 0.01 and abs(y-before[1]+38) < 0.01
+    assert z == before[2] and canvas.drag is None and canvas.selected == selected
+    click(canvas, 114, 390, ctrl=True)
+    assert list(canvas.selected) == ["NET10"]
+    click(canvas, 220, 444, ctrl=True)
+    assert not canvas.selected
+    click(canvas, 114, 390)
+    panel.fit_schematic.click()
+    events()
+    assert canvas.placement() == initial and list(canvas.selected) == [("X_M3_M4", "M1")]
+    assert panel.view.box() == layout and len(panel.markers) == 6
+    panel.auto.checked = True
+    panel.reset()
+    print("PASS middle_pan, zoom_hit_tests, fit_schematic", flush=True)
 
 
 def check_multi_select(panel, window):

@@ -53,6 +53,7 @@ netlens examples/telescopic_ota/project.json
 
 Expect **15 matched nets** from `--check`. The viewer also checks **10 transistors** when opening the amplifier.
 
+- Roll the **mouse wheel** over the schematic to zoom around the pointer. While zoomed in, drag with the **middle mouse button** to pan. **Fit schematic** restores the whole drawing. These controls keep your highlights and leave the layout view alone.
 - Click **M3** or type `M3` in the search box and press Enter. The six yellow strips mark its conducting channels, where the gate crosses active silicon. Each strip is one finger.
 - Hold **Ctrl** and click **M4**. Its six fingers appear in a second color between M3’s pairs. Ctrl-click **NET10** to add its route in a third color. Ctrl-click any selected item again to remove just that highlight.
 - A plain schematic click replaces the selection. Enable **Keep highlights** (**Keep nets** in net-only projects) to add with plain clicks. Click empty schematic space or press **Esc** with the schematic focused to clear everything.

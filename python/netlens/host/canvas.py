@@ -10,7 +10,11 @@ class Canvas(pya.QSvgWidget):
         self.select = select
         self.focusPolicy = pya.Qt.StrongFocus
         self.selected, self.hover = {}, None
-        self.setMinimumSize(min(420, drawing.width), max(360, int(drawing.height * 0.85)))
+        self.zoom = 1.0
+        self.center = drawing.width / 2, drawing.height / 2
+        self.drag = None
+        self.setMinimumSize(min(360, drawing.width), 200)
+        self.setSizePolicy(pya.QSizePolicy.Expanding, pya.QSizePolicy.Expanding)
         self.setMouseTracking(True)
         self.redraw()
 
@@ -26,18 +30,61 @@ class Canvas(pya.QSvgWidget):
 
     def placement(self):
         W, H = self.drawing.width, self.drawing.height
-        scale = min(self.width / W, self.height / H)
-        return (self.width-W*scale)/2, (self.height-H*scale)/2, scale
+        scale = min(self.width / W, self.height / H) * self.zoom
+        cx, cy = self.center
+        return self.width/2 - cx*scale, self.height/2 - cy*scale, scale
+
+    def fit_drawing(self, *args):
+        self.zoom = 1.0
+        self.center = self.drawing.width / 2, self.drawing.height / 2
+        self.hover = self.drag = None
+        self.unsetCursor()
+        self.redraw()
+
+    def move_center(self, x, y):
+        # Keep some of the schematic in reach, even at extreme pan distances.
+        self.center = (max(0, min(x, self.drawing.width)),
+                       max(0, min(y, self.drawing.height)))
+
+    def wheelEvent(self, event):
+        steps = event.angleDelta().y / 120 or event.pixelDelta().y / 100
+        if not steps:
+            event.ignore()
+            return
+        event.accept()
+        old_scale = self.placement()[2]
+        # One notch magnifies by 25%. Allow tall block drawings to reach
+        # readable scale even when the entire design fits in a small dock.
+        limit = max(16, 4 * self.zoom / old_scale)
+        zoom = min(limit, self.zoom * 1.25 ** max(-32, min(steps, 32)))
+        if zoom <= 1.000001:
+            self.fit_drawing()
+            return
+        pos = event.position() if hasattr(event, "position") else event.posF()
+        self.zoom = zoom
+        # Solve for the new center with the same drawing point under the mouse.
+        delta = 1 / old_scale - 1 / self.placement()[2]
+        cx, cy = self.center
+        self.move_center(cx + (pos.x - self.width/2) * delta,
+                         cy + (pos.y - self.height/2) * delta)
+        self.hover = self.target(event)
+        self.redraw()
 
     def resizeEvent(self, event):
         self.redraw()
 
     def target(self, event):
         x, y, scale = self.placement()
-        return self.drawing.hit((event.x()-x)/scale, (event.y()-y)/scale)
+        pos = event.position() if hasattr(event, "position") else event.pos()
+        return self.drawing.hit((pos.x-x)/scale, (pos.y-y)/scale)
 
     def mousePressEvent(self, event):
-        if event.button() == pya.Qt.LeftButton:
+        if event.button() == pya.Qt.MiddleButton and self.zoom > 1:
+            self.drag = event.x(), event.y()
+            self.hover = None
+            self.setCursor(pya.QCursor(pya.Qt.ClosedHandCursor))
+            self.redraw()
+        elif event.button() == pya.Qt.LeftButton:
             self.setFocus()
             # KLayout wraps Qt flags as objects, even a zero flag is truthy.
             toggle = int(event.modifiers & pya.Qt.ControlModifier) != 0
@@ -58,7 +105,21 @@ class Canvas(pya.QSvgWidget):
         else:
             event.ignore()
 
+    def mouseReleaseEvent(self, event):
+        if event.button() == pya.Qt.MiddleButton and self.drag is not None:
+            self.drag = None
+            self.unsetCursor()
+            self.mouseMoveEvent(event)
+
     def mouseMoveEvent(self, event):
+        if self.drag is not None:
+            scale = self.placement()[2]
+            cx, cy = self.center
+            self.move_center(cx + (self.drag[0]-event.x())/scale,
+                             cy + (self.drag[1]-event.y())/scale)
+            self.drag = event.x(), event.y()
+            self.redraw()
+            return
         name = self.target(event)
         if name != self.hover:
             self.hover = name
