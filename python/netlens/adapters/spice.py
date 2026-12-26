@@ -24,6 +24,8 @@ def load(path, top=None, models=None):
             if scope or not args or args[0].upper() in cells:
                 raise ValueError(f"Invalid or duplicate subcircuit {line}")
             scope = args[0].upper()
+            if len({n.casefold() for n in args[1:]}) != len(args)-1:
+                raise ValueError(f"Duplicate port in {scope}")
             cells[scope] = (args[1:], [])
         elif op == ".ENDS":
             if not scope or (args and args[0].upper() != scope):
@@ -47,8 +49,12 @@ def load(path, top=None, models=None):
     def expand(cell, path, ports, stack):
         if cell in stack:
             raise ValueError("Recursive subcircuit")
+        # SPICE node identity is local to this instance. Preserve the spelling
+        # of the formal port or the first reference for display and labels.
+        nodes_by_name = {formal.casefold(): actual for formal, actual in ports.items()}
+
         def net(n):
-            return ports.get(n, n if not path or n == "0" else path + "/" + n)
+            return nodes_by_name.setdefault(n.casefold(), n if not path or n == "0" else path + "/" + n)
 
         for tag, args in cells[cell][1]:
             op = tag[0].upper()
@@ -71,5 +77,5 @@ def load(path, top=None, models=None):
                 kind = args[4].upper() if op == "M" else op
                 circuit.add((path, tag), models.get(kind, kind) if op == "M" else kind,
                             dict(zip(names, map(net, args))))
-    expand(root, "", {}, [])
+    expand(root, "", {name: name for name in circuit.ports}, [])
     return circuit
