@@ -1,0 +1,8 @@
+name: netlens
+channels: [defaults]
+dependencies:
+  - python=3.12
+  - pip
+  - setuptools
+  - pip:
+      - klayout==0.30.14

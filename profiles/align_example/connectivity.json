@@ -1,0 +1,9 @@
+{
+  "conductors": ["CONTACT", "M1", "M2", "M3", "M4", "M5", "M6"],
+  "direct": [["CONTACT", "M1"]],
+  "vias": [
+    ["M1", "V1", "M2"], ["M2", "V2", "M3"], ["M3", "V3", "M4"],
+    ["M4", "V4", "M5"], ["M5", "V5", "M6"]
+  ],
+  "labels": {"M2_TEXT": "M2", "M3_TEXT": "M3", "M4_TEXT": "M4", "M6_TEXT": "M6"}
+}

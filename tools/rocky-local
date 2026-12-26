@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# User-local Rocky 9.7 x86-64 runtime. No package-manager transactions.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+dest=${1:-"$HOME/.local/opt/netlens-klayout-0.30.14"}
+if [[ $(uname -m) != x86_64 || ! -f /etc/rocky-release ]] || ! grep -q 'release 9\.7 ' /etc/rocky-release; then
+    echo "This runtime bundle targets Rocky Linux 9.7 x86_64." >&2
+    exit 2
+fi
+if [[ -e "$dest" || -L "$dest" ]]; then
+    echo "Choose a new installation directory. Refusing to overwrite $dest" >&2
+    exit 2
+fi
+for tool in rpm2archive sha256sum tar; do command -v "$tool" >/dev/null; done
+mkdir -p "$(dirname "$dest")"
+mkdir "$dest"
+dest=$(cd "$dest" && pwd)
+unpack() {
+    local digest=$1 url=$2 file
+    if [[ -n ${NETLENS_RPMS:-} ]]; then
+        file="$NETLENS_RPMS/${url##*/}"
+    else
+        file="$dest/download.rpm"
+        curl --retry 2 -fsSL "$url" -o "$file"
+    fi
+    printf '%s  %s\n' "$digest" "$file" | sha256sum --check --status || {
+        echo "Package check failed for $url" >&2; exit 1;
+    }
+    rpm2archive -n - < "$file" | tar -xf - --no-same-owner -C "$dest"
+}
+while read -r digest package; do
+    unpack "$digest" "https://dl.rockylinux.org/vault/rocky/9.7/$package"
+done < "$here/packaging/rocky-9.7-x86_64.lock"
+unpack 606953c34aee66b730f365092bfc26b96521a0e1c8715cd022a82d28727f3ec3 \
+    https://www.klayout.org/downloads/RockyLinux_9/klayout-0.30.14-0.x86_64.rpm
+if [[ -z ${NETLENS_RPMS:-} ]]; then unlink "$dest/download.rpm"; fi
+cat > "$dest/fonts.conf" <<'EOF'
+<fontconfig><dir prefix="relative">usr/share/fonts</dir><cachedir prefix="xdg">fontconfig</cachedir></fontconfig>
+EOF
+cat > "$dest/klayout" <<'EOF'
+#!/bin/sh
+set -eu
+dir=$(cd "$(dirname "$0")" && pwd)
+lib="$dir/usr/lib64"
+export LD_LIBRARY_PATH="$lib/klayout:$lib:$lib/pulseaudio"
+export QT_PLUGIN_PATH="$lib/qt5/plugins"
+export RUBYLIB="$dir/usr/share/ruby:$lib/ruby"
+export RUBYOPT=--disable-gems,did_you_mean
+export FONTCONFIG_FILE="$dir/fonts.conf"
+unset PYTHONHOME PYTHONPATH KLAYOUT_PYTHONPATH
+exec "$dir/usr/bin/klayout" "$@"
+EOF
+chmod +x "$dest/klayout"
+"$dest/klayout" -v
+echo "Set NETLENS_KLAYOUT=$dest/klayout"

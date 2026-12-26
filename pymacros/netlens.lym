@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+  <description>NetLens project menu</description>
+  <autorun>true</autorun>
+  <show-in-menu>false</show-in-menu>
+  <interpreter>python</interpreter>
+  <text>from netlens.host.viewer import register
+register()
+</text>
+</klayout-macro>

@@ -1,0 +1,8 @@
+{
+  "name": "Inverter",
+  "technology": "../../profiles/template",
+  "routing_view": true,
+  "layout": "routing.gds",
+  "top": "INV",
+  "circuit": {"format": "spice", "path": "inverter.sp", "top": "INV"}
+}

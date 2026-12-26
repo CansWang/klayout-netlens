@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "klayout-netlens"
+version = "0.1.0"
+requires-python = ">=3.9"
+description = "Read-only schematic and layout cross-probing for KLayout"
+
+[project.scripts]
+netlens = "netlens.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["python"]

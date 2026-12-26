@@ -1,0 +1,6 @@
+{
+  "conductors": ["M1", "M2"],
+  "vias": [["M1", "V1", "M2"]],
+  "direct": [],
+  "labels": {"M1_TEXT": "M1", "M2_TEXT": "M2"}
+}
