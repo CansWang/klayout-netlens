@@ -120,3 +120,18 @@ class Catalog(unittest.TestCase):
         self.assertIn(".gitignore", git("ls-files"))
         self.assertEqual(git("ls-files", "--", ".netlens"), "")
         self.assertIn(".netlens/", git("status", "--ignored", "--short"))
+
+    def test_upgrade_and_update(self):
+        self.invoke("add", self.gds, "--pdk", "template")
+        self.invoke("add", self.run / "../other run/sample.gds", "--pdk", "template")
+        self.invoke("add", self.gds, "--pdk", "template", "--template", EXAMPLE.with_name("project.json"))
+        self.assertIn("OUT matched", self.invoke("open", "sample", "--check"))
+        self.invoke("add", self.gds, "--pdk", "template")
+        manifest = catalog.target("sample")
+        prior = manifest.read_bytes()
+        self.invoke("update", "sample", "--circuit", self.run / "missing", error=True)
+        self.assertEqual(manifest.read_bytes(), prior)
+        self.invoke("update", "sample", "--top", "INV")
+        manifest.write_text(manifest.read_text().replace("Inverter", "Custom"))
+        self.assertIn("Local edits", self.invoke("update", "sample", error=True))
+        self.assertIn("Custom", manifest.read_text())

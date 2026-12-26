@@ -78,3 +78,13 @@ class Workspace(unittest.TestCase):
                 main()
                 self.assertEqual(run.call_args.args[1][1:], [
                     "-m", "netlens.cli", str(self.work / "netlens/routing/project.json")])
+
+    def test_legacy_upgrade(self):
+        link_layout(self.source, self.work)
+        cfg = INV / "project.json"
+        manifest = link_layout(self.source, self.work, template=cfg)
+        self.assertEqual(link_layout(self.source, self.work), manifest)
+        old = manifest.read_bytes()
+        link_layout(self.source, self.work, template=cfg, top="NEW", update=True)
+        self.assertEqual(manifest.with_suffix(".json.bak").read_bytes(), old)
+        self.assertEqual(project(manifest).config["top"], "NEW")

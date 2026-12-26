@@ -42,6 +42,11 @@ def main():
     add.add_argument("--template", type=Path, help="Compatible project.json for schematic probing")
     add.add_argument("--circuit", type=Path, help="Override the template circuit or ALIGN directory")
     add.add_argument("--top", help="Override the template layout top cell")
+    update = commands.add_parser("update", help="Refresh a local registration")
+    update.add_argument("name")
+    update.add_argument("--template", type=Path)
+    update.add_argument("--circuit", type=Path)
+    update.add_argument("--top")
     commands.add_parser("list", help="List local layouts and their PDKs")
     commands.add_parser("profiles", help="Show installed PDK profiles")
     remove = commands.add_parser("remove", help="Forget an entry without deleting source files")
@@ -67,6 +72,9 @@ def main():
         if args.command == "add":
             folder = catalog.add(args.layout, args.pdk, args.name, args.template, args.circuit, args.top)
             print(f"Registered {folder.name} in {folder}")
+            return
+        if args.command == "update":
+            print("Updated", catalog.update(args.name, args.template, args.circuit, args.top))
             return
         if args.command == "remove":
             catalog.remove(args.name)

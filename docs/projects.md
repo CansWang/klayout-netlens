@@ -106,3 +106,5 @@ netlens "$project"
 ```
 
 This helper defaults to `~/.local/share/netlens/` or `$XDG_DATA_HOME/netlens/`. Pass `--workspace` to choose another parent directory. For nickname-based opening, register the original GDS separately with `netlens add` and a PDK profile.
+
+Repeat a legacy link command with `--template FILE` to add a schematic. For a changed project, pass `--update` to keep the previous version as `project.json.bak`. Move that backup before the next update.

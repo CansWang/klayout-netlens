@@ -70,9 +70,9 @@ netlens list
 
 - **Choose a process.** Use a name listed by `netlens profiles` or a path such as `./my-process` containing `layers.json` and `connectivity.json`. A bare name always means an installed profile.
 - **Open a layout.** KLayout uses the chosen layers and Trace Net connections. For schematic probing and `--check`, provide a matching adjacent `project.json` or pass `--template` and optionally `--circuit` to `add`. See [linking external runs](docs/projects.md#linking-external-runs).
-- **Manage entries.** Identical adds reuse the same nickname. Different inputs require another name. `netlens list` reports missing targets. Run `netlens remove ota` to forget the registration and its local settings. The source layout, PDK and circuit stay in place.
+- **Manage entries.** Repeat an add with the same layout and profile to reuse an entry. Add `--template FILE` to upgrade a layout-only entry. Use `netlens update ota --template FILE` to refresh a changed template, or `netlens update ota --circuit DIR` to change the ALIGN run. Updates protect locally edited projects. `netlens list` reports missing targets. Run `netlens remove ota` to forget the registration and its local settings. The source layout, PDK and circuit stay in place.
 - **Keep data local.** Each folder holds symbolic links to the original layout and PDK, registration metadata and either a schematic project or KLayout display and connectivity files. The catalog starts empty. Normal Git staging skips the entire folder. Keep private source files outside tracked directories and avoid force-adding the catalog.
-- **Use a live run.** Reopen the entry when the producing tool replaces a GDS at the same path. If a source moves, or a layout-only profile changes, remove and add the entry again. Existing `netlens-link` projects still open by path and are never imported automatically.
+- **Use a live run.** Reopen the entry when the producing tool replaces a GDS at the same path. Use `netlens update ota` to refresh a layout-only profile. Register a moved layout again. Existing `netlens-link` projects still open by path and are never imported automatically.
 
 For an editable install, the catalog belongs to that checkout. A standalone package install without a checkout uses `$XDG_DATA_HOME/netlens/catalog` or `~/.local/share/netlens/catalog` and requires a profile directory path.
 

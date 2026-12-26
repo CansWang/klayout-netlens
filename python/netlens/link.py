@@ -9,6 +9,19 @@ from tempfile import TemporaryDirectory
 from .model import project, read
 
 
+def live_path(path):
+    """Collapse redundant path components without dereferencing a live pointer."""
+    path = Path(path).expanduser().absolute()
+    clean = Path(os.path.normpath(path))
+    if clean != path and path.parent.resolve() != clean.parent.resolve():
+        return path
+    return clean
+
+
+def differences(old, new):
+    return ", ".join(sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k)))
+
+
 def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile=False):
     """Translate a template's relative paths into stable references to its inputs."""
     if template is None:
@@ -26,9 +39,9 @@ def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile
     cfg = read(template)
     base = template.parent
     cfg["layout"] = layout.name
-    cfg["technology"] = str((profile.expanduser() if profile else base / cfg["technology"]).absolute())
+    cfg["technology"] = str(live_path(profile or base / cfg["technology"]))
     src = cfg["circuit"]
-    src["path"] = str((circuit.expanduser() if circuit else base / src["path"]).absolute())
+    src["path"] = str(live_path(circuit or base / src["path"]))
     if top:
         cfg["top"] = top
     if "display" in cfg:
@@ -36,9 +49,9 @@ def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile
     return cfg
 
 
-def link_layout(layout, workspace, *, name=None, template=None, circuit=None, profile=None, top=None):
+def link_layout(layout, workspace, *, name=None, template=None, circuit=None, profile=None, top=None, update=False):
     # Preserve the final symlink if the producer maintains a "latest" pointer.
-    layout = layout.expanduser().absolute()
+    layout = live_path(layout)
     if not layout.is_file() or layout.suffix.lower() not in (".gds", ".gdsii"):
         raise ValueError(f"Expected an existing .gds or .gdsii file: {layout}")
     name = layout.stem if name is None else name
@@ -52,14 +65,33 @@ def link_layout(layout, workspace, *, name=None, template=None, circuit=None, pr
     output = manifest if cfg is not None else link
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if folder.is_symlink() or folder.exists():
-        if (not folder.is_symlink() and link.is_symlink() and link.readlink() == layout
-                and not manifest.is_symlink()):
-            if cfg is None and not manifest.exists():
-                return output
-            if cfg is not None and manifest.is_file() and read(manifest) == cfg:
+        if folder.is_symlink() or not link.is_symlink() or live_path(link.readlink()) != layout:
+            raise FileExistsError(f"{folder} points elsewhere. Choose another --name.")
+        if manifest.is_symlink():
+            raise FileExistsError(f"Refusing redirected manifest {manifest}")
+        if manifest.exists():
+            current = read(manifest)
+            if current.get("layout") != layout.name:
+                raise FileExistsError(f"Different layout in {manifest}")
+            if cfg is None or current == cfg:
                 project(manifest)
-                return output
-        raise FileExistsError(f"{folder} already exists. Choose another --name.")
+                return manifest
+            if not update:
+                raise FileExistsError(f"Changed {differences(current, cfg)} in {manifest}. "
+                                      "Use --update to refresh with a backup.")
+        elif cfg is None:
+            return link
+        with TemporaryDirectory(dir=folder) as tmp:
+            candidate = Path(tmp) / "project.json"
+            candidate.write_text(json.dumps(cfg, indent=2) + "\n")
+            project(candidate)
+            if manifest.exists():
+                backup = folder / "project.json.bak"
+                if backup.exists() or backup.is_symlink():
+                    raise FileExistsError(f"Move existing backup before updating: {backup}")
+                os.link(manifest, backup)
+            candidate.replace(manifest)
+        return manifest
     # Stage inside the destination filesystem so failed validation leaves no project.
     with TemporaryDirectory(dir=root, prefix=".link-") as temp:
         staging = Path(temp)
@@ -82,11 +114,12 @@ def main():
     parser.add_argument("--circuit", type=Path, help="Circuit file or ALIGN work directory")
     parser.add_argument("--technology", type=Path, help="Directory containing the layer and connectivity files")
     parser.add_argument("--top", help="Layout top cell")
+    parser.add_argument("--update", action="store_true", help="Refresh a changed project and keep a backup")
     parser.add_argument("--open", action="store_true", help="Launch the project or bare layout")
     args = parser.parse_args()
     try:
         target = link_layout(args.layout, args.workspace, name=args.name, template=args.template,
-                             circuit=args.circuit, profile=args.technology, top=args.top)
+                             circuit=args.circuit, profile=args.technology, top=args.top, update=args.update)
         print(target, flush=True)
         if args.open:
             if target.name == "project.json":

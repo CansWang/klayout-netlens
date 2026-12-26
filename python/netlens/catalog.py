@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
-from .link import linked_config
+from .link import linked_config, live_path, differences
 from .model import project, read
 
 CHECKOUT = Path(__file__).resolve().parents[2]
@@ -99,7 +99,7 @@ def metadata(folder):
 
 
 def add(layout, pdk, name=None, template=None, circuit=None, top=None):
-    layout = Path(layout).expanduser().absolute()
+    layout = live_path(layout)
     if not layout.is_file() or layout.suffix.lower() not in (".gds", ".gdsii"):
         raise ValueError(f"Expected an existing GDS file: {layout}")
     folder = directory(layout.stem if name is None else name)
@@ -111,11 +111,23 @@ def add(layout, pdk, name=None, template=None, circuit=None, top=None):
     info = {"version": VERSION, "source": str(layout), "pdk": str(profile),
             "schematic": config is not None}
     if folder.exists():
-        if (metadata(folder) == info and (folder / "layout.gds").readlink() == layout
-                and (folder / "pdk").readlink() == profile
-                and (not config or read(folder / "project.json") == config)):
+        old = metadata(folder)
+        if live_path(old["source"]) != layout or old["pdk"] != str(profile):
+            raise FileExistsError(f"Different source or PDK for {folder.name}: "
+                                  f"{old['source']} ({old['pdk']}). Choose another --name.")
+        existing = target(folder.name)
+        if config is None:
             return folder
-        raise FileExistsError(f"Entry {folder.name} differs. Choose another --name.")
+        if old["schematic"]:
+            current = read(existing)
+            if current != config:
+                raise FileExistsError(f"Changed {differences(current, config)}. "
+                                      f"Use netlens update {folder.name} --template FILE")
+            project(existing)
+            return folder
+        return update(folder.name, template, circuit, top)
+    if config:
+        info["generated"] = config
     folder.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(dir=folder.parent, prefix=".adding-") as temp:
         stage = Path(temp)
@@ -130,6 +142,68 @@ def add(layout, pdk, name=None, template=None, circuit=None, top=None):
             for filename, data in native.items():
                 (stage / filename).write_bytes(data)
         stage.rename(folder)
+    return folder
+
+
+def update(name, template=None, circuit=None, top=None):
+    """Validate replacement files first. Leave links and unrelated files alone."""
+    folder = directory(name)
+    info = metadata(folder)
+    source, profile = Path(info["source"]), Path(info["pdk"])
+    if ((folder / "layout.gds").readlink() != source or (folder / "pdk").readlink() != profile
+            or not source.is_file()):
+        raise ValueError(f"Missing or modified layout or PDK link in {folder}")
+    native = technology(profile)
+    manifest = folder / "project.json"
+    if info["schematic"]:
+        target(name)
+        current = read(manifest)
+        if "generated" in info and current != info["generated"]:
+            raise ValueError(f"Local edits to {manifest}. Save them as a separate project first.")
+        if template is None:
+            template = manifest
+        elif "generated" not in info:
+            raise ValueError("Legacy project has no change history. Use a new --name to keep local edits.")
+    config = linked_config(source, template, circuit, profile, top, allow_bare_profile=True)
+    if config:
+        config.update(layout="layout.gds", technology="pdk")
+    files = {"entry.json", "project.json"} if info["schematic"] else {"entry.json", *native}
+    for item in folder.iterdir():
+        if item.name in ("layout.gds", "pdk"):
+            continue
+        if item.name not in files or item.is_symlink() or not item.is_file():
+            raise ValueError(f"Refusing to overwrite unexpected file {item}")
+    with TemporaryDirectory(dir=folder, prefix=".update-") as tmp:
+        stage = Path(tmp)
+        if config:
+            info.update(schematic=True, generated=config)
+            (stage / "project.json").write_text(json.dumps(config, indent=2) + "\n")
+            (stage / "pdk").symlink_to(profile)
+            (stage / "layout.gds").symlink_to(source)
+            project(stage / "project.json")
+            outputs = ["project.json"]
+        else:
+            for filename, data in native.items():
+                (stage / filename).write_bytes(data)
+            outputs = list(native)
+        (stage / "entry.json").write_text(json.dumps(info, indent=2) + "\n")
+        outputs.append("entry.json")
+        for filename in files:
+            if (folder / filename).exists():
+                os.link(folder / filename, stage / (filename + ".old"))
+        try:
+            for filename in outputs:
+                (stage / filename).replace(folder / filename)
+            for filename in files.difference(outputs):
+                (folder / filename).unlink(missing_ok=True)
+        except OSError:
+            for filename in files.union(outputs):
+                old = stage / (filename + ".old")
+                if old.exists():
+                    old.replace(folder / filename)
+                else:
+                    (folder / filename).unlink(missing_ok=True)
+            raise
     return folder
 
 
@@ -153,7 +227,7 @@ def target(name):
     for filename, data in native.items():
         path = folder / filename
         if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
-            raise ValueError(f"Changed profile for {name}. Remove and add again to refresh.")
+            raise ValueError(f"Changed profile for {name}. Run netlens update {name} to refresh.")
     return layout
 
 
