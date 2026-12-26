@@ -108,3 +108,13 @@ netlens "$project"
 This helper defaults to `~/.local/share/netlens/` or `$XDG_DATA_HOME/netlens/`. Pass `--workspace` to choose another parent directory. For nickname-based opening, register the original GDS separately with `netlens add` and a PDK profile.
 
 Repeat a legacy link command with `--template FILE` to add a schematic. For a changed project, pass `--update` to keep the previous version as `project.json.bak`. Move that backup before the next update.
+
+## SPICE transistor wrappers
+
+**TL;DR** Declare external four-terminal X primitives in a profile’s optional `spice_models.json` or in `circuit.models`. A project mapping overrides the profile. Local subcircuit definitions take precedence over wrapper mappings.
+
+```json
+{"foundry_n": "NMOS", "foundry_p": {"kind": "PMOS", "pins": "SGDB"}}
+```
+
+D, G, S and B mean drain, gate, source and body. String entries default to DGSB. The pins field specifies the X wrapper’s positional order. Ordinary M devices always use DGSB. Only map wrappers whose four terminals and type you have checked. This structural reader never loads simulation libraries.

@@ -44,6 +44,31 @@ class SpiceReview(unittest.TestCase):
                 self.assertEqual(self.read(text).nets, {"A", "B"})
 
 
+    def test_x_model(self):
+        text = "XM1 dr gate src bulk foundry_n w=1"
+        parsed = self.read(text, models={"FOUNDRY_N": "NMOS"})
+        self.assertEqual(parsed.devices["", "XM1"], ("NMOS", dict(D="dr", G="gate", S="src", B="bulk")))
+        with self.assertRaisesRegex(ValueError, "four transistor"):
+            self.read("X1 dr gate src foundry_n", models={"foundry_n": "NMOS"})
+        with self.assertRaisesRegex(ValueError, "Unknown subcircuit"):
+            self.read(text)
+        with self.assertRaisesRegex(ValueError, "terminal order"):
+            self.read(text, models={"foundry_n": {"kind": "NMOS", "pins": "DGSS"}})
+
+    def test_profile_order(self):
+        from netlens.model import project
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            for file in ("layers.json", "connectivity.json"):
+                (base / file).symlink_to(ROOT / "profiles/template" / file)
+            (base / "spice_models.json").write_text('{"pf": {"kind":"PMOS", "pins":"SGDB"}}')
+            (base / "x.sp").write_text("X1 s g d b pf")
+            manifest = base / "project.json"
+            manifest.write_text(json.dumps(dict(name="test", technology=".", top="test", layout="x.gds",
+                                                circuit=dict(format="spice", path="x.sp"))))
+            self.assertEqual(project(manifest).circuit.devices["", "X1"][1]["D"], "d")
+
+
 class DiagnosticReview(unittest.TestCase):
     def setUp(self):
         import klayout.db as db

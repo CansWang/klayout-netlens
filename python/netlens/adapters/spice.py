@@ -17,7 +17,19 @@ def positional(args):
 
 
 def load(path, top=None, models=None, *, first_line_title=False):
-    models = {k.upper(): v.upper() for k, v in (models or {}).items()}
+    primitives = {}
+    for name, spec in (models or {}).items():
+        if isinstance(spec, str):
+            kind, order = spec.upper(), "DGSB"
+        elif isinstance(spec, dict):
+            kind, order = spec.get("kind"), spec.get("pins")
+        else:
+            raise ValueError(f"Invalid SPICE model {name}")
+        if (not isinstance(kind, str) or kind.upper() not in ("NMOS", "PMOS")
+                or not isinstance(order, str) or sorted(order.upper()) != sorted("DGSB")
+                or name.upper() in primitives):
+            raise ValueError(f"Invalid SPICE model or terminal order for {name}")
+        primitives[name.upper()] = (kind.upper(), order.upper())
     lines = []
     if type(first_line_title) is not bool:
         raise ValueError("circuit.first_line_title must be a boolean")
@@ -85,9 +97,17 @@ def load(path, top=None, models=None, *, first_line_title=False):
             op = tag[0].upper()
             if op == "X":
                 nodes = positional(args)
-                if not nodes or nodes[-1].upper() not in cells:
-                    raise ValueError(f"Unknown subcircuit on {tag}")
-                child = nodes[-1].upper()
+                child = nodes[-1].upper() if nodes else None
+                # Local definitions keep their subcircuit semantics. Only
+                # explicitly mapped external names can become transistors.
+                if child not in cells:
+                    if child not in primitives:
+                        raise ValueError(f"Unknown subcircuit on {tag}: {child}")
+                    kind, order = primitives[child]
+                    if len(nodes) != 5:
+                        raise ValueError(f"Expected four transistor terminals on {tag}")
+                    circuit.add((path, tag), kind, dict(zip(order, map(net, nodes[:-1]))))
+                    continue
                 formals = cells[child][0]
                 if len(nodes)-1 != len(formals):
                     raise ValueError(f"Port count mismatch on {tag}")
@@ -98,7 +118,7 @@ def load(path, top=None, models=None, *, first_line_title=False):
                 if len(args) < len(names)+1:
                     raise ValueError(f"Missing terminals or value on {tag}")
                 kind = args[4].upper() if op == "M" else op
-                circuit.add((path, tag), models.get(kind, kind) if op == "M" else kind,
+                circuit.add((path, tag), primitives.get(kind, (kind,))[0] if op == "M" else kind,
                             dict(zip(names, map(net, args))))
     expand(root, "", {name: name for name in circuit.ports}, [])
     return circuit
