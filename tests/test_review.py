@@ -73,3 +73,21 @@ class DiagnosticReview(unittest.TestCase):
         route = self.extract()["OUT"]
         self.assertEqual(len(route.diagnostic_shapes), 6)
         self.assertFalse(route.shapes)
+
+    def test_label_clues(self):
+        texts = self.top.shapes(self.layout.find_layer(3, 4))
+        texts.clear()
+        texts.insert(self.db.Text("out", 4825, 3175))
+        route = self.extract()["OUT"]
+        self.assertEqual(route.status, "unmapped")
+        self.assertIn("case: out", route.hints[0])
+        self.project.layers["M2_TEXT"] = [33, 4]
+        self.assertIn("Absent label layers", self.extract()["OUT"].hints[0])
+
+    def test_child_clue(self):
+        wrapper = self.layout.create_cell("WRAP")
+        wrapper.insert(self.db.CellInstArray(self.top.cell_index(), self.db.Trans()))
+        self.project.config["top"] = "WRAP"
+        route = self.extract()["OUT"]
+        self.assertIn("child INV", route.hints[0])
+        self.assertEqual(route.status, "unmapped")

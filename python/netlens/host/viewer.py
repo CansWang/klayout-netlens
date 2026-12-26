@@ -222,7 +222,7 @@ class Inspector:
                 hint = ["/".join(name)] + route.errors + route.evidence
             else:
                 unit, label = "shapes", name
-                detail = route.errors or self.design.circuit.terminals(name)
+                detail = route.errors or route.hints or self.design.circuit.terminals(name)
                 hint = detail + route.evidence
             self.info.text = (f"<b>{escape(label)}</b> · {route.status} · {len(route.visible_shapes)} {unit}<br>"
                               + escape("  ".join(detail[:3])))

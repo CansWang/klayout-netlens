@@ -25,7 +25,7 @@ def inspect_project(path, executable, check):
         layout.read(str(design.layout))
         routes = extract(db, layout, design)
         for name, route in routes.items():
-            print(name, route.status, len(route.shapes), "shapes", *route.errors)
+            print(name, route.status, len(route.shapes), "shapes", *route.errors, *route.hints)
         return int(any(r.status != "matched" for r in routes.values()))
     script = Path(__file__).with_name("host") / "start.py"
     return launch(executable, ["-rr", str(script)], NETLENS_PROJECT=str(path))

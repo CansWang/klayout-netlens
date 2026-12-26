@@ -12,6 +12,7 @@ class Route:
     evidence: list = field(default_factory=list)
     shapes: list = field(default_factory=list)
     errors: list = field(default_factory=list)
+    hints: list = field(default_factory=list)
     clusters: set = field(default_factory=set)
     diagnostic_shapes: list = field(default_factory=list)
 
@@ -105,17 +106,41 @@ def extract(db, layout, project):
 
     for item in placed_pins(db, layout, top, project):
         anchor(*item)
+    missing, spellings = [], defaultdict(set)
     for label, metal in rules["labels"].items():
         if indices[label] is None:
+            missing.append(f"{label} {project.layers[label]}")
             continue
         for shape in top.shapes(indices[label]).each():
-            if shape.is_text() and shape.text_string in routes:
-                anchor(shape.text_string, metal, shape.text.trans.disp.to_p(), "label " + label)
+            if shape.is_text():
+                text = shape.text_string
+                spellings[text.casefold()].add(text)
+                if text in routes:
+                    anchor(text, metal, shape.text.trans.disp.to_p(), "label " + label)
     for pin in project.config.get("anchors", []):
         point = db.DPoint(*pin["xy_um"]).to_itype(layout.dbu)
         anchor(pin["net"], pin["layer"], point, "manual " + str(point))
 
+    unresolved = {name for name, r in routes.items() if not r.evidence}
+    # Child labels are clues only. Local labels can repeat under many instances.
+    if unresolved:
+        for label in rules["labels"]:
+            if indices[label] is None:
+                continue
+            for cell_id in top.called_cells():
+                for shape in layout.cell(cell_id).shapes(indices[label]).each():
+                    if shape.is_text() and shape.text_string in unresolved:
+                        routes[shape.text_string].hints.append(
+                            f"Label in child {layout.cell(cell_id).name}. Add a top-level label or anchor.")
+                        unresolved.remove(shape.text_string)
     for name, route in routes.items():
+        if not route.evidence:
+            if name.casefold() in spellings:
+                route.hints.append("Check label case: " + ", ".join(sorted(spellings[name.casefold()])))
+            if missing:
+                route.hints.append("Absent label layers: " + ", ".join(missing))
+            if not route.hints:
+                route.hints.append("No top-level label or anchor. Check the layer map and pin names.")
         if len(route.clusters) > 1:
             route.errors.append("Disconnected conductors")
         for cid in route.clusters:
