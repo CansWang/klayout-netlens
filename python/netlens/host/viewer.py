@@ -141,7 +141,6 @@ class Inspector:
         elif len(hits) == 1:
             self.select(hits[0])
         else:
-            self.reset()
             self.info.text = escape(", ".join(names[k] for k in hits[:12])) if hits else "No match"
 
     def from_layout(self, *args):
@@ -214,7 +213,7 @@ class Inspector:
                 selected[name] = "#ff4545" if shared else "#ff942e"
             elif route.status == "matched" and name not in selected:
                 selected[name] = next_color(selected)
-            elif route.status != "matched" and not toggle:
+            elif route.status != "matched" and not (toggle or self.keep.checked):
                 selected.clear()
             if name in self.devices:
                 unit = "fingers"

@@ -186,6 +186,15 @@ def test_gui():
         changed.write(str(live))
         panel = open_project(cfg)
         events()
+        panel.keep.checked = True
+        panel.select("VDD")
+        panel.search.text = "no-such-name"
+        panel.find()
+        assert list(panel.canvas.selected) == ["VDD"]
+        panel.select("OUT")
+        assert list(panel.canvas.selected) == ["VDD", "OUT"]
+        panel.keep.checked = False
+        print("PASS keep_search_conflict", flush=True)
         select_shape(panel, (3, 0), 3025)
         assert "IN, OUT" in panel.info.text and panel.markers
         assert all(m.color == 0xffff4545 for m in panel.markers)
