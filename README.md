@@ -2,7 +2,7 @@
 
 **TL;DR** Open the included telescopic amplifier and click a schematic wire to see its route in KLayout. Select a layout shape to find the net in the schematic. Both examples run directly from this repository.
 
-GDS is the chip layout file. A net is a set of electrically connected terminals. OTA means operational transconductance amplifier.
+GDS is the chip layout file. A net is a set of electrically connected terminals. OTA means operational transconductance amplifier. A PDK is a process design kit. Its NetLens profile defines the layout layers and the rules for connecting them.
 
 ## Try the amplifier
 
@@ -36,36 +36,37 @@ netlens examples/telescopic_ota/project.json
 
 Conda supplies the Python layout engine for checks. Install desktop KLayout separately for interactive use. Set `NETLENS_KLAYOUT` to choose its executable. See [Rocky Linux 9.7 without sudo](docs/rocky.md).
 
-## Keep your own layouts outside Git
+## Add a layout once and open it from anywhere
 
-**TL;DR** Leave the GDS where your layout tool generates it. Run `netlens-link` to create a symbolic link, a local pointer that follows the source file when the tool replaces it.
+**TL;DR** Run `netlens add` with a GDS file and a required `--pdk` profile. The first add creates a private, Git-ignored `.netlens/` catalog in the installed checkout. Only layouts you add appear there.
 
-Try the workflow with the bundled amplifier. Run this from the repository root.
-
-```sh
-project=$(netlens-link examples/telescopic_ota/TELESCOPIC_OTA_0.gds --name ota-demo)
-netlens --check "$project"
-netlens "$project"
-```
-
-The command prints the project path. By default it creates the following files under `~/.local/share/netlens/`, or `$XDG_DATA_HOME/netlens/` if set.
-
-```text
-ota-demo/
-├── TELESCOPIC_OTA_0.gds → original layout file
-└── project.json          local settings referencing the circuit and technology
-```
-
-For a layout from another tool, paste this command and enter the GDS path when prompted.
+Try this from the repository root in the activated environment.
 
 ```sh
+netlens profiles
+netlens add examples/telescopic_ota/TELESCOPIC_OTA_0.gds --pdk align_example --name ota
+netlens list
+netlens open ota --check
+netlens open ota
+```
+
+You can now run `netlens open ota` from any directory. Without `--name`, NetLens uses the filename without its extension. Both absolute and relative paths work. For a layout from another tool, paste this block into Bash and enter the file path and profile when prompted.
+
+```sh
+netlens profiles
 read -r -p "GDS path: " gds
-netlens-link "$gds" --open
+read -r -p "PDK profile name or directory: " pdk
+netlens add "$gds" --pdk "$pdk"
+netlens list
 ```
 
-A matching adjacent `project.json` enables schematic cross-probing. A bare GDS opens in KLayout for layout inspection. To add the schematic, supply a compatible project with `--template` and the matching circuit with `--circuit`. See [linking external runs](docs/projects.md#linking-external-runs).
+- **Choose a process.** Use a name listed by `netlens profiles` or a path such as `./my-process` containing `layers.json` and `connectivity.json`. A bare name always means an installed profile.
+- **Open a layout.** KLayout uses the chosen layers and Trace Net connections. For schematic probing and `--check`, provide a matching adjacent `project.json` or pass `--template` and optionally `--circuit` to `add`. See [linking external runs](docs/projects.md#linking-external-runs).
+- **Manage entries.** Identical adds reuse the same nickname. Different inputs require another name. `netlens list` reports missing targets. Run `netlens remove ota` to forget the registration and its local settings. The source layout, PDK and circuit stay in place.
+- **Keep data local.** Each folder holds symbolic links to the original layout and PDK, registration metadata and either a schematic project or KLayout display and connectivity files. The catalog starts empty. Normal Git staging skips the entire folder. Keep private source files outside tracked directories and avoid force-adding the catalog.
+- **Use a live run.** Reopen the entry when the producing tool replaces a GDS at the same path. If a source moves, or a layout-only profile changes, remove and add the entry again. Existing `netlens-link` projects still open by path and are never imported automatically.
 
-Repeat an identical command to reuse a link. Choose a new `--name` if a folder already contains a different project. Reopen after a layout change. Moving or deleting the source breaks the link. NetLens never copies the layout into Git or writes to the source file.
+For an editable install, the catalog belongs to that checkout. A standalone package install without a checkout uses `$XDG_DATA_HOME/netlens/catalog` or `~/.local/share/netlens/catalog` and requires a profile directory path.
 
 ## Configure and test
 

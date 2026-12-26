@@ -3,14 +3,13 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shutil
 import sys
 from tempfile import TemporaryDirectory
 
 from .model import project, read
 
 
-def linked_config(layout, template, circuit, profile, top):
+def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile=False):
     """Translate a template's relative paths into stable references to its inputs."""
     if template is None:
         adjacent = layout.with_name("project.json")
@@ -20,7 +19,7 @@ def linked_config(layout, template, circuit, profile, top):
                 if (adjacent.parent / cfg["layout"]).resolve() == layout.resolve():
                     template = adjacent
     if template is None:
-        if circuit or profile or top:
+        if circuit or (profile and not allow_bare_profile) or top:
             raise ValueError("Supply --template to override circuit, technology or top")
         return None
     template = template.expanduser().resolve(strict=True)

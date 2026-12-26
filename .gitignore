@@ -9,3 +9,6 @@ dist/
 
 *.swp
 *.swo
+
+# Local NetLens catalog, including private layout links and PDK selections
+/.netlens/
