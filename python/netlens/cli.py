@@ -47,6 +47,7 @@ def main():
     update.add_argument("--template", type=Path)
     update.add_argument("--circuit", type=Path)
     update.add_argument("--top")
+    commands.add_parser("info", help="Show sources and template").add_argument("name")
     commands.add_parser("list", help="List local layouts and their PDKs")
     commands.add_parser("profiles", help="Show installed PDK profiles")
     remove = commands.add_parser("remove", help="Forget an entry without deleting source files")
@@ -67,6 +68,8 @@ def main():
                 if path.with_name("connectivity.json").is_file():
                     print(path.parent.name, path.parent, sep="\t")
             return
+        if args.command == "info":
+            return catalog.describe(args.name)
         if args.command == "list":
             return catalog.listing()
         if args.command == "add":

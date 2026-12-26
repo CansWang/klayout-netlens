@@ -105,7 +105,7 @@ def add(layout, pdk, name=None, template=None, circuit=None, top=None):
     folder = directory(default_name(root(), layout, "layout.gds") if name is None else name)
     profile = resolve_pdk(pdk)
     native = technology(profile)
-    config = linked_config(layout, template, circuit, profile, top, allow_bare_profile=True)
+    config = linked_config(layout, template, circuit, profile, top, allow_bare_profile=True, nickname=folder.name)
     if config:
         config.update(layout="layout.gds", technology="pdk")
     info = {"version": VERSION, "source": str(layout), "pdk": str(profile),
@@ -120,6 +120,8 @@ def add(layout, pdk, name=None, template=None, circuit=None, top=None):
             return folder
         if old["schematic"]:
             current = read(existing)
+            if "registration" not in current:
+                config.pop("registration", None)
             if current != config:
                 raise FileExistsError(f"Changed {differences(current, config)}. "
                                       f"Use netlens update {folder.name} --template FILE")
@@ -161,10 +163,14 @@ def update(name, template=None, circuit=None, top=None):
         if "generated" in info and current != info["generated"]:
             raise ValueError(f"Local edits to {manifest}. Save them as a separate project first.")
         if template is None:
-            template = manifest
+            origin = current.get("registration", {})
+            template = Path(origin.get("template", manifest))
+            if circuit is None and origin.get("circuit"):
+                circuit = Path(origin["circuit"])
+            top = top or origin.get("top")
         elif "generated" not in info:
             raise ValueError("Legacy project has no change history. Use a new --name to keep local edits.")
-    config = linked_config(source, template, circuit, profile, top, allow_bare_profile=True)
+    config = linked_config(source, template, circuit, profile, top, allow_bare_profile=True, nickname=folder.name)
     if config:
         config.update(layout="layout.gds", technology="pdk")
     files = {"entry.json", "project.json"} if info["schematic"] else {"entry.json", *native}
@@ -229,6 +235,17 @@ def target(name):
         if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
             raise ValueError(f"Changed profile for {name}. Run netlens update {name} to refresh.")
     return layout
+
+
+def describe(name):
+    folder = directory(name)
+    info = metadata(folder)
+    print(f"Name: {name}\nFolder: {folder}\nLayout: {info['source']}\nPDK: {info['pdk']}")
+    if info["schematic"]:
+        cfg = read(target(name))
+        print("Template:", cfg.get("registration", {}).get("template", "unrecorded"))
+        print("Circuit:", cfg["circuit"]["path"])
+        print("Top:", cfg["top"])
 
 
 def listing():

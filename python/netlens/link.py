@@ -51,7 +51,7 @@ def differences(old, new):
     return ", ".join(sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k)))
 
 
-def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile=False):
+def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile=False, nickname=None):
     """Translate a template's relative paths into stable references to its inputs."""
     if template is None:
         adjacent = layout.with_name("project.json")
@@ -66,6 +66,9 @@ def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile
         return None
     template = template.expanduser().resolve(strict=True)
     cfg = read(template)
+    if nickname:
+        cfg["registration"] = dict(nickname=nickname, template=str(template), top=top,
+                                   circuit=str(live_path(circuit)) if circuit else None)
     base = template.parent
     cfg["layout"] = layout.name
     cfg["technology"] = str(live_path(profile or base / cfg["technology"]))
@@ -87,7 +90,7 @@ def link_layout(layout, workspace, *, name=None, template=None, circuit=None, pr
     name = default_name(root, layout, layout.name) if name is None else name
     if not name or name in (".", "..") or Path(name).name != name:
         raise ValueError("Use a single folder name for --name")
-    cfg = linked_config(layout, template, circuit, profile, top)
+    cfg = linked_config(layout, template, circuit, profile, top, nickname=name)
     folder = root / name
     link = folder / layout.name
     manifest = folder / "project.json"
@@ -102,6 +105,8 @@ def link_layout(layout, workspace, *, name=None, template=None, circuit=None, pr
             current = read(manifest)
             if current.get("layout") != layout.name:
                 raise FileExistsError(f"Different layout in {manifest}")
+            if cfg is not None and "registration" not in current:
+                cfg.pop("registration", None)
             if cfg is None or current == cfg:
                 project(manifest)
                 return manifest

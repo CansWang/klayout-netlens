@@ -147,3 +147,13 @@ class Catalog(unittest.TestCase):
         self.invoke("remove", "sample")
         self.assertIn("sample-job-2", self.invoke("add", other, "--pdk", "template"))
         self.assertEqual(catalog.target("sample-job-2").readlink(), other)
+
+    def test_refresh_provenance(self):
+        template = self.run / "custom.json"
+        template.write_text(EXAMPLE.with_name("project.json").read_text())
+        self.invoke("add", self.gds, "--pdk", "template", "--template", template,
+                    "--circuit", EXAMPLE.with_name("inverter.sp"))
+        self.assertIn(str(template), self.invoke("info", "sample"))
+        template.write_text(template.read_text().replace("Inverter", "Revision B"))
+        self.invoke("update", "sample")
+        self.assertIn("Revision B", catalog.target("sample").read_text())

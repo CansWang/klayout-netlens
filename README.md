@@ -54,6 +54,7 @@ Try this from the repository root in the activated environment.
 netlens profiles
 netlens add examples/telescopic_ota/TELESCOPIC_OTA_0.gds --pdk align_example --name ota
 netlens list
+netlens info ota
 netlens open ota --check
 netlens open ota
 ```
@@ -70,7 +71,7 @@ netlens list
 
 - **Choose a process.** Use a name listed by `netlens profiles` or a path such as `./my-process` containing `layers.json` and `connectivity.json`. A bare name always means an installed profile.
 - **Open a layout.** KLayout uses the chosen layers and Trace Net connections. For schematic probing and `--check`, provide a matching adjacent `project.json` or pass `--template` and optionally `--circuit` to `add`. See [linking external runs](docs/projects.md#linking-external-runs).
-- **Manage entries.** Repeat an add with the same layout and profile to reuse an entry. Add `--template FILE` to upgrade a layout-only entry. Use `netlens update ota --template FILE` to refresh a changed template, or `netlens update ota --circuit DIR` to change the ALIGN run. Updates protect locally edited projects. `netlens list` reports missing targets. Run `netlens remove ota` to forget the registration and its local settings. The source layout, PDK and circuit stay in place.
+- **Manage entries.** Repeat an add with the same layout and profile to reuse an entry. Add `--template FILE` to upgrade a layout-only entry. Use `netlens update ota` to refresh the recorded template and overrides, `netlens update ota --template FILE` to select a new template, or `netlens update ota --circuit DIR` to change the ALIGN run. Updates protect locally edited projects. `netlens list` reports missing targets. Run `netlens remove ota` to forget the registration and its local settings. The source layout, PDK and circuit stay in place.
 - **Keep data local.** Each folder holds symbolic links to the original layout and PDK, registration metadata and either a schematic project or KLayout display and connectivity files. The catalog starts empty. Normal Git staging skips the entire folder. Keep private source files outside tracked directories and avoid force-adding the catalog.
 - **Use a live run.** Reopen the entry when the producing tool replaces a GDS at the same path. Use `netlens update ota` to refresh a layout-only profile. Register a moved layout again. Existing `netlens-link` projects still open by path and are never imported automatically.
 

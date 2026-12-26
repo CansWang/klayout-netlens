@@ -172,9 +172,11 @@ def test_gui():
         live = Path(tmp) / "live.gds"
         live.write_bytes((project.parent / "routing.gds").read_bytes())
         cfg = live.with_suffix(".json")
-        cfg.write_text(json.dumps(linked_config(live, project, None, None, None)))
+        cfg.write_text(json.dumps(linked_config(live, project, None, None, None, nickname="run-01")))
         panel = open_project(cfg)
         events()
+        assert "run-01" in panel.dock.windowTitle
+        print("PASS nickname_title", flush=True)
         count = window.views()
         assert count == tabs + 2 and panel.routes["OUT"].status == "matched"
         changed = pya.Layout()

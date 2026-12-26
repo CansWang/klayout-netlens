@@ -37,7 +37,8 @@ class Inspector:
         self.targets = {**routes, **devices}
         self.names = {k: drawing.device_targets[k][0] for k in devices}
         self.dock = dock if dock is not None else pya.QDockWidget(window)
-        self.dock.windowTitle = "NetLens  ·  " + design.config["name"]
+        nickname = design.config.get("registration", {}).get("nickname")
+        self.dock.windowTitle = "NetLens  ·  " + (nickname + "  ·  " if nickname else "") + design.config["name"]
         self.dock.objectName = "netlens_inspector"
         panel = pya.QWidget(self.dock)
         box = pya.QVBoxLayout(panel)
