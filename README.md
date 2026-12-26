@@ -16,7 +16,9 @@ netlens examples/telescopic_ota/project.json
 Expect **15 matched nets** from `--check`. The viewer also checks **10 transistors** when opening the amplifier.
 
 - Click **M3** or type `M3` in the search box and press Enter. The six yellow strips mark its conducting channels, where the gate crosses active silicon. Each strip is one finger.
-- Enable **Keep highlights** and click **M4**. Its six fingers appear in a second color between M3’s pairs. Select a gate line on the **Poly** layer in KLayout to find its transistor.
+- Hold **Ctrl** and click **M4**. Its six fingers appear in a second color between M3’s pairs. Ctrl-click **NET10** to add its route in a third color. Ctrl-click any selected item again to remove just that highlight.
+- A plain schematic click replaces the selection. Enable **Keep highlights** (**Keep nets** in net-only projects) to add with plain clicks. Click empty schematic space or press **Esc** with the schematic focused to clear everything.
+- Select a gate line on the **Poly** layer in KLayout to find its transistor.
 - Click **Clear**, then **NET10** to see the route from the input pair to the tail transistor.
 
 The [device rules](docs/projects.md#align-device-highlighting) support the single-row ALIGN geometry in this example. Profiles without device rules keep the original net probing workflow.

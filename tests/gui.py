@@ -12,11 +12,11 @@ def events():
         pya.Application.instance().process_events()
 
 
-def click(canvas, x, y):
+def click(canvas, x, y, ctrl=False):
     left, top, scale = canvas.placement()
     point = pya.QPointF(left+x*scale, top+y*scale)
     event = pya.QMouseEvent(pya.QEvent.MouseButtonPress, point, pya.Qt.LeftButton,
-                            pya.Qt.LeftButton, pya.Qt.NoModifier)
+                            pya.Qt.LeftButton, pya.Qt.ControlModifier if ctrl else pya.Qt.NoModifier)
     pya.QApplication.sendEvent(canvas, event)
     events()
 
@@ -70,6 +70,11 @@ def test_gui():
     full = panel.view.box()
     click(panel.canvas, 246, 184)
     assert list(panel.canvas.selected) == ["OUT"] and full == panel.view.box()
+    click(panel.canvas, 160, 270, ctrl=True)
+    assert set(panel.canvas.selected) == {"IN", "OUT"} and len(panel.markers) == 10
+    click(panel.canvas, 160, 270, ctrl=True)
+    assert list(panel.canvas.selected) == ["OUT"] and len(panel.markers) == 5
+    print("PASS ctrl_nets", flush=True)
     panel.keep.checked = True
     panel.search.text = "in"
     panel.find()
@@ -152,6 +157,56 @@ def test_gui():
     events()
     assert list(panel.canvas.selected) == [("X_M3_M4", "M1")], panel.info.text
     print("PASS reverse_poly", flush=True)
+    check_multi_select(panel, window)
+
+
+def check_multi_select(panel, window):
+    # Offscreen Qt has no active window after the file picker closes.
+    window.activateWindow()
+    events()
+    canvas = panel.canvas
+    m3, m4 = ("X_M3_M4", "M1"), ("X_M3_M4", "M2")
+    click(canvas, 114, 390)
+    click(canvas, 302, 390, ctrl=True)
+    assert list(canvas.selected) == [m3, m4] and len(panel.markers) == 12
+    click(canvas, 220, 444, ctrl=True)
+    initial = canvas.selected.copy()
+    assert list(initial) == [m3, m4, "NET10"] and len(set(initial.values())) == 3
+    assert len(panel.markers) == 111
+    # KLayout returns opaque ARGB values in marker creation order.
+    expected = [int("ff" + color[1:], 16) for key, color in initial.items()
+                for _ in panel.targets[key].shapes]
+    assert [m.color for m in panel.markers] == expected
+    if "NETLENS_SHOTS" in os.environ:
+        assert window.grab().save(os.environ["NETLENS_SHOTS"] + "/mixed.png")
+    click(canvas, 302, 390, ctrl=True)
+    assert canvas.selected == {m3: initial[m3], "NET10": initial["NET10"]}
+    assert len(panel.markers) == 105 and "NET10" in panel.info.text
+    click(canvas, 350, 390, ctrl=True)
+    assert canvas.selected["VINN"] == initial[m4]
+    assert canvas.selected["NET10"] == initial["NET10"]
+    click(canvas, 302, 390)
+    assert list(canvas.selected) == [m4] and len(panel.markers) == 6
+    click(canvas, 302, 390, ctrl=True)
+    assert not canvas.selected and not panel.markers
+    print("PASS ctrl_devices, mixed_colors, stable_colors, replace, toggle_last", flush=True)
+    panel.keep.checked = True
+    click(canvas, 114, 390)
+    click(canvas, 302, 390)
+    click(canvas, 114, 390, ctrl=True)
+    assert list(canvas.selected) == [m4] and panel.keep.checked
+    click(canvas, 10, 10)
+    assert not canvas.selected and not panel.markers
+    panel.keep.checked = False
+    for _, x, y, _ in canvas.drawing.labels:
+        click(canvas, x, y, ctrl=True)
+    assert len(set(canvas.selected.values())) == len(panel.routes) == 15
+    assert canvas.hasFocus()
+    event = pya.QKeyEvent(pya.QEvent.KeyPress, int(pya.Qt.Key_Escape), pya.Qt.NoModifier)
+    pya.QApplication.sendEvent(pya.QApplication.focusWidget(), event)
+    events()
+    assert not canvas.selected and not panel.markers
+    print("PASS ctrl_with_keep, blank_clear, palette_extension, escape_clear", flush=True)
 
 
 try:

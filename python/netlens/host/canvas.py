@@ -7,7 +7,8 @@ class Canvas(pya.QSvgWidget):
     def __init__(self, parent, drawing, select):
         super().__init__(parent)
         self.drawing = drawing
-        self.select_net = select
+        self.select = select
+        self.focusPolicy = pya.Qt.StrongFocus
         self.selected, self.hover = {}, None
         self.setMinimumSize(min(420, drawing.width), max(360, int(drawing.height * 0.85)))
         self.setMouseTracking(True)
@@ -37,7 +38,25 @@ class Canvas(pya.QSvgWidget):
 
     def mousePressEvent(self, event):
         if event.button() == pya.Qt.LeftButton:
-            self.select_net(self.target(event))
+            self.setFocus()
+            # KLayout wraps Qt flags as objects, even a zero flag is truthy.
+            toggle = int(event.modifiers & pya.Qt.ControlModifier) != 0
+            self.select(self.target(event), toggle=toggle)
+
+    def event(self, event):
+        # Claim Escape before KLayout's global cancel shortcut consumes it.
+        if (event.type() == pya.QEvent.ShortcutOverride and self.selected
+                and event.key() == int(pya.Qt.Key_Escape)):
+            event.accept()
+            return True
+        return super().event(event)
+
+    def keyPressEvent(self, event):
+        if event.key() == int(pya.Qt.Key_Escape):
+            self.select(None)
+            event.accept()
+        else:
+            event.ignore()
 
     def mouseMoveEvent(self, event):
         name = self.target(event)

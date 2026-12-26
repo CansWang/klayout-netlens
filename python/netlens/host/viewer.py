@@ -11,6 +11,23 @@ from .canvas import Canvas
 COLORS = [GOLD, "#ff79ae", "#55ebff", "#a0fa7d", "#e799ff"]
 
 
+def next_color(selected):
+    """Reuse free palette slots, then choose bright, saturated colors."""
+    used = set(selected.values())
+    for color in COLORS:
+        if color not in used:
+            return color
+    # An odd step visits every 24-bit RGB value before repeating.
+    for i in range(1 << 24):
+        rgb = (0xff5433 + i * 0x9e3779) & 0xffffff
+        channels = (rgb >> 16, (rgb >> 8) & 255, rgb & 255)
+        if max(channels) >= 215 and min(channels) <= 95:
+            color = f"#{rgb:06x}"
+            if color not in used:
+                return color
+    return GOLD
+
+
 class Inspector:
     def __init__(self, window, design, view, routes, devices, drawing):
         self.window, self.design, self.view = window, design, view
@@ -36,6 +53,7 @@ class Inspector:
         scroll = pya.QScrollArea(panel)
         scroll.widgetResizable = True
         self.canvas = Canvas(scroll, drawing, self.select)
+        self.canvas.toolTip = "Ctrl-click to add or remove a highlight. Escape clears highlights."
         scroll.setWidget(self.canvas)
         box.addWidget(scroll, 1)
         self.info = pya.QLabel(panel)
@@ -157,11 +175,14 @@ class Inspector:
     def label_indices(self):
         return [self.layout.find_layer(*self.design.layers[k]) for k in self.design.rules["labels"]]
 
-    def select(self, name):
+    def select(self, name, *, toggle=False):
         active = self.active()
         selected = self.canvas.selected
-        if not active or not name or not self.keep.checked:
+        if not active or not name or not (toggle or self.keep.checked):
             selected.clear()
+        elif toggle and name in selected:
+            del selected[name]
+            name = next(reversed(selected), None)
         self.markers.clear()
         self.info.toolTip = ""
         if not active:
@@ -178,9 +199,9 @@ class Inspector:
                               f" · {count}/{len(self.routes)} nets matched")
         else:
             route = self.targets[name]
-            if route.status == "matched":
-                selected.setdefault(name, COLORS[len(selected) % len(COLORS)])
-            else:
+            if route.status == "matched" and name not in selected:
+                selected[name] = next_color(selected)
+            elif route.status != "matched" and not toggle:
                 selected.clear()
             if name in self.devices:
                 unit = "fingers"
