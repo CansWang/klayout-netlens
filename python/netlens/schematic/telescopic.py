@@ -13,7 +13,7 @@ class Telescopic(Drawing):
             if model != kind or pins["B"] != ("0" if kind == "NMOS" else "VDD"):
                 raise ValueError(f"Unexpected type or body tie on {key}")
             self.used.add(key)
-            self.symbols.append((x, y, direction, model, pair.split("_")[index-1]))
+            self.symbol(key, x, y, direction, model, pair.split("_")[index-1])
             return pins
 
         def joint(*names):

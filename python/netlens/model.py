@@ -38,6 +38,7 @@ class Project:
     circuit: Circuit
     layers: dict
     rules: dict
+    device_rules: dict = field(default_factory=dict)
 
     @property
     def layout(self):
@@ -89,4 +90,16 @@ def project(path):
         raise ValueError(f"Unsupported circuit format {src['format']}")
     if not circuit.devices:
         raise ValueError("Empty circuit")
-    return Project(root, cfg, circuit, layers, rules)
+    devices = profile / "devices.json"
+    device_rules = {}
+    if src["format"] == "align" and devices.is_file():
+        device_rules = read(devices)
+        roles = ("poly", "active", "gate_bridge", "diffusion_contact", "contact", "NMOS", "PMOS")
+        if (not isinstance(device_rules, dict)
+                or device_rules.get("recognizer") != "align_paired_fingers"
+                or set(device_rules) != {"recognizer", *roles}
+                or any(not isinstance(device_rules[r], str) or device_rules[r] not in layers for r in roles)
+                or len({device_rules[r] for r in roles}) != len(roles)
+                or device_rules["contact"] not in metals):
+            raise ValueError("Invalid ALIGN device rules in devices.json")
+    return Project(root, cfg, circuit, layers, rules, device_rules)

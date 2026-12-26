@@ -13,7 +13,13 @@ netlens --check examples/telescopic_ota/project.json
 netlens examples/telescopic_ota/project.json
 ```
 
-Expect **15 matched nets**. Click **NET10** to see an internal connection between the input pair and the tail transistor. Try **Keep nets** with **VOUTN** and **VOUTP** to compare the two outputs. **Clear** removes the overlays.
+Expect **15 matched nets** from `--check`. The viewer also checks **10 transistors** when opening the amplifier.
+
+- Click **M3** or type `M3` in the search box and press Enter. The six yellow strips mark its conducting channels, where the gate crosses active silicon. Each strip is one finger.
+- Enable **Keep highlights** and click **M4**. Its six fingers appear in a second color between M3’s pairs. Select a gate line on the **Poly** layer in KLayout to find its transistor.
+- Click **Clear**, then **NET10** to see the route from the input pair to the tail transistor.
+
+The [device rules](docs/projects.md#align-device-highlighting) support the single-row ALIGN geometry in this example. Profiles without device rules keep the original net probing workflow.
 
 The [amplifier folder](examples/telescopic_ota/) contains the actual GDS from a hypothetical process and the circuit and placement evidence needed for all 15 nets. For a smaller example, run `netlens examples/inverter/project.json`.
 

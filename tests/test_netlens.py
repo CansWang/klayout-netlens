@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,7 +8,7 @@ from xml.etree import ElementTree
 import klayout.db as db
 
 from netlens.adapters.spice import load
-from netlens.extraction import extract, at_point
+from netlens.extraction import extract, extract_devices, at_point
 from netlens.model import project
 from netlens.schematic.drawing import make_drawing
 
@@ -137,3 +138,116 @@ class Align(unittest.TestCase):
             self.assertEqual(at_point(routes, point, layout.find_layer(15, 0)), [net])
             self.assertEqual(at_point(routes, point, layout.find_layer(13, 0)), [crossed])
         self.assertEqual({n for n, *_ in make_drawing(design).labels}, set(routes))
+
+
+class DeviceProbing(unittest.TestCase):
+    def setUp(self):
+        self.design = project(OTA)
+        self.layout = db.Layout(True)
+        self.layout.read(str(self.design.layout))
+        self.dp = next(c for c in self.layout.each_cell() if c.name.startswith("DP_"))
+        self.routes = extract(db, self.layout, self.design)
+
+    def devices(self):
+        return extract_devices(db, self.layout, self.design, self.routes)
+
+    def test_fingers(self):
+        # Top-cell channel centers in nm, including both mirrored PMOS blocks.
+        expected = {
+            "M1": (9975, [280, 360, 760, 840]), "M2": (9975, [440, 520, 600, 680]),
+            "M3": (7623, [280, 360, 600, 680, 920, 1000]),
+            "M4": (7623, [440, 520, 760, 840, 1080, 1160]),
+            "M5": (5271, [360, 440]), "M6": (5271, [1000, 1080]),
+            "M7": (4137, [360, 440]), "M8": (4137, [1000, 1080]),
+            "M9": (1785, [600, 680, 760, 840]), "M10": (1785, [440, 520, 920, 1000]),
+        }
+        drawing = make_drawing(self.design)
+        devices = self.devices()
+        self.assertEqual(devices.keys(), drawing.device_targets.keys())
+        self.assertEqual({t[0] for t in drawing.device_targets.values()}, expected.keys())
+        for key, (name, x, y, w, h) in drawing.device_targets.items():
+            with self.subTest(device=name):
+                self.assertEqual(drawing.hit(x+w/2, y+h/2), key)
+                self.assertEqual(devices[key].status, "matched", devices[key].errors)
+                cy, xs = expected[name]
+                points = [poly.bbox().center().to_itype(.001) for _, poly in devices[key].shapes]
+                self.assertEqual(points, [db.Point(cx, cy) for cx in xs])
+                for layer, poly in devices[key].shapes:
+                    self.assertEqual(layer, self.layout.find_layer(1, 0))
+                    self.assertEqual(at_point(devices, poly.bbox().center(), layer), [key])
+
+    def test_optional_and_generic(self):
+        self.design.config.pop("drawing")
+        drawing = make_drawing(self.design)
+        key = ("X_M3_M4", "M1")
+        label, x, y, w, h = drawing.device_targets[key]
+        self.assertEqual(label, "X_M3_M4/M1")
+        self.assertEqual(drawing.hit(x+w/2, y+10), key)
+        self.design.device_rules.clear()
+        self.assertFalse(self.devices())
+        self.assertFalse(make_drawing(self.design).device_targets)
+
+    def assert_rejected(self, message):
+        devices = self.devices()
+        for key, route in devices.items():
+            if key[0] == "X_M3_M4":
+                self.assertEqual(route.status, "conflict")
+                self.assertFalse(route.shapes)
+                self.assertIn(message, route.errors[0])
+            else:
+                self.assertEqual(route.status, "matched")
+        self.assertTrue(all(r.status == "matched" for r in self.routes.values()))
+
+    def test_terminal_mismatch(self):
+        pins = self.design.circuit.devices["X_M3_M4", "M1"][1]
+        for pin in "GDSB":
+            with self.subTest(pin=pin), patch.dict(pins, {pin: "VDD"}):
+                self.assert_rejected("mismatch")
+
+    def test_missing_bridge(self):
+        self.dp.shapes(self.layout.find_layer(99, 0)).clear()
+        self.assert_rejected("Gate count")
+
+    def test_missing_gate_contact(self):
+        cuts = self.dp.shapes(self.layout.find_layer(12, 0))
+        cuts.erase(next(s for s in cuts.each() if s.bbox().center() == db.Point(320, 924)))
+        self.routes = extract(db, self.layout, self.design)
+        self.assert_rejected("Missing gate contact")
+
+    def test_placement_conflict(self):
+        from netlens.extraction import placements
+        items = list(placements(self.layout.top_cell(), self.design))
+        dp = next(p for block, _, p in items if block == "X_M3_M4")
+        with patch("netlens.extraction.placements", return_value=items):
+            units = dp.pop("subinsts")
+            self.assert_rejected("Missing ALIGN")
+            dp["subinsts"] = units
+            units["M2_X0_Y0"] = units.pop("M1_X0_Y0")
+            self.assert_rejected("mismatch")
+            units["M1_X0_Y1"] = units.pop("M2_X0_Y0")
+            self.assert_rejected("Unsupported ALIGN")
+
+    def test_ambiguous_identity(self):
+        devices = self.design.circuit.devices
+        devices["X_M3_M4", "M2"] = devices["X_M3_M4", "M1"]
+        self.assert_rejected("Ambiguous transistor")
+
+    def test_wrong_polarity(self):
+        self.dp.shapes(self.layout.find_layer(7, 0)).clear()
+        self.dp.shapes(self.layout.find_layer(8, 0)).insert(self.dp.bbox())
+        self.assert_rejected("type mismatch")
+
+    def test_device_profile(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cfg = json.loads(OTA.read_text())
+            cfg["technology"] = "."
+            cfg["circuit"]["path"] = str(self.design.source)
+            for filename in ("layers.json", "connectivity.json"):
+                (base / filename).symlink_to(ROOT / "profiles/align_example" / filename)
+            path = base / "project.json"
+            path.write_text(json.dumps(cfg))
+            self.assertFalse(project(path).device_rules)
+            (base / "devices.json").write_text(json.dumps(dict(self.design.device_rules, poly="UNKNOWN")))
+            with self.assertRaisesRegex(ValueError, "Invalid ALIGN device rules"):
+                project(path)

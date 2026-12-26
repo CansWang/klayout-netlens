@@ -117,6 +117,41 @@ def test_gui():
         if name == "NET10" and "NETLENS_SHOTS" in os.environ:
             assert window.grab().save(os.environ["NETLENS_SHOTS"] + "/ota.png")
     print("PASS ota_clicks", flush=True)
+    drawing = panel.canvas.drawing
+    panel.reset()
+    assert len(panel.devices) == 10 and "10/10 devices" in panel.info.text, panel.info.text
+    for key, (name, x, y, w, h) in drawing.device_targets.items():
+        click(panel.canvas, x+w/2, y+h/2)
+        assert list(panel.canvas.selected) == [key], (name, panel.info.text)
+        assert len(panel.markers) == len(panel.devices[key].shapes) > 0
+    click(panel.canvas, 350, 390)
+    assert list(panel.canvas.selected) == ["VINN"]
+    panel.search.text = "m3"
+    panel.find()
+    events()
+    assert "6 fingers" in panel.info.text and len(panel.markers) == 6
+    panel.keep.checked = True
+    click(panel.canvas, 302, 390)
+    assert len(panel.markers) == 12 and len(set(panel.canvas.selected.values())) == 2
+    if "NETLENS_SHOTS" in os.environ:
+        assert window.grab().save(os.environ["NETLENS_SHOTS"] + "/pair.png")
+    panel.clear.click()
+    panel.keep.checked = False
+    assert not panel.markers
+    print("PASS device_clicks, device_search, keep_pair, clear_pair", flush=True)
+    obj = pya.ObjectInstPath()
+    obj.cv_index = panel.view.active_cellview_index
+    obj.layer = panel.layout.find_layer(1, 0)
+    cell = panel.view.active_cellview().cell
+    obj.top = cell.cell_index()
+    inst = next(i for i in cell.each_inst() if i.cell.name.startswith("DP_"))
+    obj.append_path(pya.InstElement.new(inst))
+    obj.shape = next(s for s in inst.cell.shapes(obj.layer).each() if s.bbox().center().x == 280)
+    panel.view.object_selection = [obj]
+    panel.from_layout()
+    events()
+    assert list(panel.canvas.selected) == [("X_M3_M4", "M1")], panel.info.text
+    print("PASS reverse_poly", flush=True)
 
 
 try:

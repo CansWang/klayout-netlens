@@ -45,6 +45,26 @@
 }
 ```
 
+## ALIGN device highlighting
+
+**TL;DR** KLayout supplies polygon operations and connectivity extraction. The optional [devices.json](../profiles/align_example/devices.json) in the technology profile names the recognition method and maps each role to a [layer](../profiles/align_example/layers.json). NetLens checks the actual channel geometry, transistor type and four terminal nets against ALIGN placement and topology. This is a targeted check. Full layout versus schematic (LVS) verification requires a process-specific rule deck.
+
+For the bundled input pair, the schematic labels come from the block name. The local element names in the primitive are M1 and M2. Each unit has two fingers.
+
+```text
+Local column      X0   X1   X2   X3   X4   X5
+ALIGN element     M1   M2   M1   M2   M1   M2
+Schematic         M3   M4   M3   M4   M3   M4
+Channel fingers   ||   ||   ||   ||   ||   ||
+```
+
+1. [unit_owners()](../python/netlens/adapters/align.py) reads `subinsts` keys such as `M1_X0_Y0` from each placed primitive in `2_primitives`. Columns must start at zero and be consecutive within a single row. Keep the complete original JSON files when linking your own ALIGN run.
+2. [extract_devices()](../python/netlens/extraction.py) uses the `align_paired_fingers` rule. In this profile Nselect and Pselect identify polarity. Poly crossing Active with diffusion on both sides forms a candidate channel. Each Pc gate bridge must connect two fingers around a central drain with sources on the outside. Lisd connects diffusion and separate body taps to the CONTACT layer. The gate also reaches CONTACT through Pc.
+3. NetLens transforms each contact into top-cell coordinates and checks the routed gate, drain, source and body nets. For M3 these are VINP, NET8, NET10 and 0 respectively. A unique match must agree with the placement owner. Only the channel polygons are highlighted, excluding edge dummies and shared diffusion.
+4. [Inspector](../python/netlens/host/viewer.py) accepts symbol clicks, device names, generic block titles and Poly shape selections. Hover over the status text for the full instance path and column evidence. A conflict suppresses the affected block’s device overlays. Click its symbol to inspect the reason. Net selection remains available.
+
+A profile without `devices.json` enables net probing alone. The existing `--check` command checks nets only. The viewer evaluates devices when opening a project. This recognizer assumes separate body tap regions and the paired-finger topology above. It does not verify sizes, extract well connectivity, or cover arbitrary flattened layouts, custom generators or multi-row units.
+
 ## Linking external runs
 
 **TL;DR** Use a project template for the same design and technology. Link to the output in place. A bare layout opens in KLayout with its selected technology. Schematic cross-probing requires matching circuit data.

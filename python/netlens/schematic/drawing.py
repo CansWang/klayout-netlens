@@ -12,11 +12,18 @@ class Drawing:
 
     def __init__(self, ports):
         self.ports = ports
+        self.device_targets = {}
         self.wires, self.labels, self.symbols = [], [], []
         self.dots, self.notes, self.boxes = [], [], []
 
     def label(self, name, x, y):
         self.labels.append((name, x, y, max(44, 10 * len(name) + 16)))
+
+    def symbol(self, key, x, y, side, kind, name):
+        self.symbols.append((x, y, side, kind, name))
+        # Leave space for the adjacent gate wire and its net label.
+        edge = 32 if kind == "PMOS" else 27
+        self.device_targets[key] = (name, x-(42 if side == 1 else edge), y-20, 42+edge, 40)
 
     def hit(self, x, y):
         for name, u, v, width in self.labels:
@@ -25,6 +32,9 @@ class Drawing:
         for name, a, b, c, d in self.wires:
             if min(a,c)-7 <= x <= max(a,c)+7 and min(b,d)-7 <= y <= max(b,d)+7:
                 return name
+        for key, (_, a, b, w, h) in self.device_targets.items():
+            if a <= x <= a+w and b <= y <= b+h:
+                return key
         return None
 
     def svg_content(self, selected, hover):
@@ -58,10 +68,22 @@ class Drawing:
                          f'fill="#182a3c" stroke="#496782" rx="6"/>')
         for x, y, text in self.notes:
             parts.append(f'<text x="{x}" y="{y}" fill="#c4d6eb" font-size="13">{escape(text)}</text>')
+        for key, (_, x, y, w, h) in self.device_targets.items():
+            if key in selected or key == hover:
+                c = color(key)
+                parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" '
+                             f'stroke="{c}" stroke-width="2" fill="{c}" fill-opacity="0.14"/>')
         return "".join(parts) + "</g>"
 
 
 def make_drawing(project):
+    drawing = _drawing(project)
+    if not project.device_rules:
+        drawing.device_targets.clear()
+    return drawing
+
+
+def _drawing(project):
     circuit = project.circuit
     if project.config.get("drawing") == "telescopic_ota":
         from .telescopic import Telescopic
@@ -78,7 +100,8 @@ def make_drawing(project):
                 and len({p["S"], n["S"], p["D"], p["G"]}) == 4
                 and max(map(len, circuit.nets)) <= 10 and max(len(pkey[1]),len(nkey[1])) <= 10):
             d.height = 440
-            d.symbols = [(246, 136, -1, "PMOS", pkey[1]), (246, 304, -1, "NMOS", nkey[1])]
+            d.symbol(pkey, 246, 136, -1, "PMOS", pkey[1])
+            d.symbol(nkey, 246, 304, -1, "NMOS", nkey[1])
             d.wires = [(p["S"], 246, 60, 246, 121), (n["S"], 246, 319, 246, 380),
                        (p["D"], 246, 151, 246, 289), (p["D"], 246, 220, 360, 220),
                        (p["G"], 160, 136, 214, 136), (p["G"], 160, 304, 223, 304),
@@ -102,6 +125,7 @@ def make_drawing(project):
         title = "/".join(filter(None, key)) + " · " + kind
         h = 40 + len(pins)*36
         d.boxes.append((18, y, box_width, h))
+        d.device_targets[key] = ("/".join(filter(None, key)), 18, y, box_width, h)
         d.notes.append((18+box_width/2, y+24, title))
         for i, (pin, name) in enumerate(pins.items()):
             line = y+51+36*i

@@ -1,0 +1,10 @@
+{
+  "recognizer": "align_paired_fingers",
+  "poly": "Poly",
+  "active": "Active",
+  "gate_bridge": "Pc",
+  "diffusion_contact": "Lisd",
+  "contact": "CONTACT",
+  "NMOS": "Nselect",
+  "PMOS": "Pselect"
+}

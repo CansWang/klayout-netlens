@@ -4,7 +4,7 @@ from html import escape
 import pya
 
 from ..model import project
-from ..extraction import extract, at_point
+from ..extraction import extract, extract_devices, at_point
 from ..schematic.drawing import make_drawing, GOLD
 from .canvas import Canvas
 
@@ -12,10 +12,12 @@ COLORS = [GOLD, "#ff79ae", "#55ebff", "#a0fa7d", "#e799ff"]
 
 
 class Inspector:
-    def __init__(self, window, design, view, routes, drawing):
+    def __init__(self, window, design, view, routes, devices, drawing):
         self.window, self.design, self.view = window, design, view
         self.layout = view.active_cellview().layout()
-        self.routes, self.markers = routes, []
+        self.routes, self.devices, self.markers = routes, devices, []
+        self.targets = {**routes, **devices}
+        self.names = {k: drawing.device_targets[k][0] for k in devices}
         self.dock = pya.QDockWidget("NetLens  ·  " + design.config["name"], window)
         self.dock.objectName = "netlens_inspector"
         panel = pya.QWidget(self.dock)
@@ -25,7 +27,9 @@ class Inspector:
         self.search = pya.QLineEdit(panel)
         self.search.placeholderText = "Find a net and press Enter"
         self.search.returnPressed += self.find
-        self.keep = pya.QCheckBox("Keep nets", panel)
+        if devices:
+            self.search.placeholderText = "Find a net or device and press Enter"
+        self.keep = pya.QCheckBox("Keep highlights" if devices else "Keep nets", panel)
         bar.addWidget(self.search)
         bar.addWidget(self.keep)
         box.addLayout(bar)
@@ -97,21 +101,24 @@ class Inspector:
     def zoom(self, names):
         bounds = pya.DBox()
         for name in names:
-            for _, poly in self.routes[name].shapes:
+            for _, poly in self.targets[name].shapes:
                 bounds += poly.bbox()
         if not bounds.empty():
             self.view.zoom_box(bounds.enlarged(max(.12, .09*max(bounds.width(), bounds.height()))))
 
     def find(self, *args):
         query = self.search.text.strip()
-        hits = [n for n in self.routes if query.casefold() in n.casefold()]
+        names = {n: n for n in self.routes}
+        names.update(self.names)
+        exact = [key for key, label in names.items() if query.casefold() == label.casefold()]
+        hits = exact or [key for key, label in names.items() if query.casefold() in label.casefold()]
         if query in self.routes:
             self.select(query)
         elif len(hits) == 1:
             self.select(hits[0])
         else:
             self.reset()
-            self.info.text = escape(", ".join(hits[:12])) if hits else "No matching net"
+            self.info.text = escape(", ".join(names[k] for k in hits[:12])) if hits else "No match"
 
     def from_layout(self, *args):
         if not self.active() or not self.dock.visible:
@@ -137,6 +144,12 @@ class Inspector:
             center = next(polygon.each_point_hull())
         point = (obj.trans() * center).to_dtype(self.layout.dbu)
         hits = at_point(self.routes, point, obj.layer)
+        if not hits and self.devices:
+            # The center of a long poly line may lie outside its channel.
+            placed = polygon.transformed(obj.trans()).to_dtype(self.layout.dbu)
+            hits = [key for key, device in self.devices.items()
+                    if any(layer == obj.layer and placed.inside(channel.bbox().center())
+                           for layer, channel in device.shapes)]
         self.select(hits[0] if len(hits) == 1 else None)
         if len(hits) != 1:
             self.info.text = "Ambiguous or unmapped shape"
@@ -155,26 +168,40 @@ class Inspector:
             self.info.text = "Return to the original top cell or reopen the project after edits."
         elif not name:
             count = sum(r.status == "matched" for r in self.routes.values())
-            self.info.text = (f"Select a net or a routed shape.<br>{len(self.design.circuit.devices)} devices"
+            message = "Select a net or a routed shape."
+            devices = str(len(self.design.circuit.devices))
+            if self.devices:
+                message = "Select a device, net or layout shape."
+                matched = sum(d.status == "matched" for d in self.devices.values())
+                devices = f"{matched}/{len(self.devices)}"
+            self.info.text = (f"{message}<br>{devices} devices"
                               f" · {count}/{len(self.routes)} nets matched")
         else:
-            route = self.routes[name]
+            route = self.targets[name]
             if route.status == "matched":
                 selected.setdefault(name, COLORS[len(selected) % len(COLORS)])
             else:
                 selected.clear()
-            detail = route.errors or self.design.circuit.terminals(name)
-            self.info.text = (f"<b>{escape(name)}</b> · {route.status} · {len(route.shapes)} shapes<br>"
+            if name in self.devices:
+                unit = "fingers"
+                label = self.names[name]
+                detail = route.errors or route.evidence[:1]
+                hint = ["/".join(name)] + route.errors + route.evidence
+            else:
+                unit, label = "shapes", name
+                detail = route.errors or self.design.circuit.terminals(name)
+                hint = detail + route.evidence
+            self.info.text = (f"<b>{escape(label)}</b> · {route.status} · {len(route.shapes)} {unit}<br>"
                               + escape("  ".join(detail[:3])))
-            self.info.toolTip = escape("\n".join(detail + route.evidence))
+            self.info.toolTip = escape("\n".join(hint))
             if self.auto.checked and selected:
                 self.zoom(selected)
         for net, color in selected.items():
-            for _, poly in self.routes[net].shapes:
+            for _, poly in self.targets[net].shapes:
                 marker = pya.Marker(self.view)
                 marker.set_polygon(poly)
                 marker.color = int(color[1:], 16)
-                marker.dither_pattern = 3
+                marker.dither_pattern = 0 if net in self.devices else 3
                 marker.line_width = 2
                 marker.halo = True
                 self.markers.append(marker)
@@ -187,17 +214,22 @@ def routing_view(view, design):
     view.set_config("grid-visible", "false")
     view.set_config("text-color", "#f7f1bd")
     names = {tuple(pair): name for name, pair in design.layers.items()}
+    rules = design.device_rules
+    hidden = {rules[k] for k in ("gate_bridge", "diffusion_contact", "NMOS", "PMOS")} if rules else set()
     palette = [0x76a8c8, 0x66cabb, 0xc191e3, 0x749fed, 0xee9473, 0x88a391]
     for i, node in enumerate(view.each_layer()):
         pair = node.source_layer, node.source_datatype
         name = names.get(pair)
-        node.visible = bool(name)
+        node.visible = bool(name) and name not in hidden
         if name:
             node.name = f"{name}  {pair[0]}/{pair[1]}"
             color = 0xfff1be if name in design.rules["labels"] else palette[i % len(palette)]
             node.frame_color = color
             node.fill_color = color
             node.dither_pattern = 3 if name in design.rules["conductors"] else 0
+            if name in (rules.get("poly"), rules.get("active")):
+                node.dither_pattern = 3
+                node.frame_color = node.fill_color = 0x566779
 
 
 def open_project(path):
@@ -212,6 +244,7 @@ def open_project(path):
             raise ValueError("Unknown layout top cell")
         cv.cell = top
         routes = extract(pya, layout, design)
+        devices = extract_devices(pya, layout, design, routes)
         view = window.current_view()
         view.max_hier()
         if design.config.get("routing_view"):
@@ -224,7 +257,7 @@ def open_project(path):
     previous = getattr(pya, "_netlens", None)
     if previous:
         previous.dispose()
-    pya._netlens = Inspector(window, design, view, routes, drawing)
+    pya._netlens = Inspector(window, design, view, routes, devices, drawing)
     return pya._netlens
 
 

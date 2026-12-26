@@ -3,6 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 import re
 
+from .adapters.align import unit_owners
 from .model import read
 
 
@@ -20,12 +21,10 @@ class Route:
         return "matched" if self.shapes else "unmapped"
 
 
-def placed_pins(db, layout, top, project):
-    cfg = project.config["circuit"]
+def placements(top, project):
     remaining = project.circuit.blocks.copy()
     if not remaining:
         return
-    scale = cfg.get("units_um", 0.001) / layout.dbu
     for inst in top.each_inst():
         cell = inst.cell.name
         concrete = re.sub(r"(_X\d+_Y\d+)_\d+$", r"\1", cell)
@@ -34,10 +33,19 @@ def placed_pins(db, layout, top, project):
         if len(choices) != 1 or inst.is_regular_array() or inst.cplx_trans.is_complex():
             raise ValueError(f"Unsupported or ambiguous placement {cell}: {choices}")
         name, = choices
-        _, mapping = remaining.pop(name)
+        remaining.pop(name)
         if "/" in concrete or "\\" in concrete:
             raise ValueError("Invalid primitive name")
-        pins = read(project.source / "2_primitives" / (concrete + ".json"))["terminals"]
+        yield name, inst, read(project.source / "2_primitives" / (concrete + ".json"))
+    if remaining:
+        raise ValueError(f"Missing placements: {sorted(remaining)}")
+
+
+def placed_pins(db, layout, top, project):
+    scale = project.config["circuit"].get("units_um", 0.001) / layout.dbu
+    for name, inst, primitive in placements(top, project):
+        _, mapping = project.circuit.blocks[name]
+        pins = primitive["terminals"]
         found = set()
         for pin in pins:
             if pin["netType"] != "pin":
@@ -48,8 +56,6 @@ def placed_pins(db, layout, top, project):
             found.add(formal)
         if found != set(mapping):
             raise ValueError(f"Missing pins on {name}: {set(mapping)-found}")
-    if remaining:
-        raise ValueError(f"Missing placements: {sorted(remaining)}")
 
 
 def extract(db, layout, project):
@@ -124,3 +130,105 @@ def at_point(routes, point, layer=None):
     return [name for name, route in routes.items()
             if any((layer is None or layer == index) and poly.inside(point)
                    for index, poly in route.shapes)]
+
+
+def extract_devices(db, layout, project, routes):
+    """Return device overlays separately so incomplete device data cannot change net matches."""
+    if not project.device_rules:
+        return {}
+    indices = {role: layout.find_layer(*project.layers[name])
+               for role, name in project.device_rules.items() if role != "recognizer"}
+    result = {}
+    top = layout.cell(project.config["top"])
+    for block, inst, primitive in placements(top, project):
+        devices = {key: dev for key, dev in project.circuit.devices.items() if key[0] == block}
+        try:
+            owners = unit_owners(block, primitive, devices)
+            result.update(_paired_fingers(db, layout, indices, inst, routes, devices, owners))
+        except ValueError as error:
+            # Never display a partial or shifted assignment within an ambiguous block.
+            for key in devices:
+                result[key] = Route(errors=[f"{block}: {error}"])
+    return result
+
+
+def _paired_fingers(db, layout, indices, inst, routes, devices, owners):
+    """ALIGN single-row pair units. A gate bridge joins two fingers around one drain."""
+    def region(role):
+        index = indices[role]
+        if index is None:
+            return db.Region()
+        return db.Region(inst.cell.begin_shapes_rec(index)).merged()
+
+    poly, active = region("poly"), region("active")
+    bridges, local, cuts = region("gate_bridge"), region("diffusion_contact"), region("contact")
+    selects = {kind: region(kind) for kind in ("NMOS", "PMOS")}
+    kinds = [kind for kind, mask in selects.items() if not (active & mask).is_empty()]
+    if len(kinds) != 1 or not (active - selects[kinds[0]]).is_empty():
+        raise ValueError("Ambiguous or missing device select layer")
+    kind, = kinds
+
+    def terminal(area, label):
+        contacts = list(cuts.overlapping(area).each())
+        if not contacts:
+            raise ValueError(f"Missing {label} contact")
+        names = set()
+        for cut in contacts:
+            point = (inst.trans * cut.bbox().center()).to_dtype(layout.dbu)
+            hits = at_point(routes, point, indices["contact"])
+            if len(hits) != 1:
+                raise ValueError(f"Unresolved {label} contact at {point}")
+            names.add(hits[0])
+        if len(names) != 1:
+            raise ValueError(f"Conflicting {label} connections")
+        return names.pop()
+
+    def diffusion(area, label):
+        conductors = local.overlapping(area)
+        if conductors.count() != 1:
+            raise ValueError(f"Expected one {label} local interconnect")
+        return terminal(conductors, label)
+
+    # Active islands away from poly contain body taps. Edge dummy gates have
+    # diffusion on only one side and must never be assigned to either device.
+    body_nets = {terminal(local.overlapping(db.Region(tap)), "body")
+                 for tap in active.not_interacting(poly).each()}
+    if len(body_nets) != 1:
+        raise ValueError("Missing or inconsistent body taps")
+    body, = body_nets
+    sd = active - poly
+    gates = db.Region()
+    for channel in (poly & active).each():
+        if sd.interacting(db.Region(channel)).count() == 2:
+            gates.insert(channel)
+    ordered = sorted(bridges.each(), key=lambda p: p.bbox().left)
+    if len(ordered) != len(owners) or gates.count() != 2 * len(owners):
+        raise ValueError("Gate count disagrees with ALIGN placement")
+    result = {key: Route() for key in devices}
+    remaining = gates
+    for column, (bridge, key) in enumerate(zip(ordered, owners)):
+        link = db.Region(bridge)
+        fingers = poly.overlapping(link)
+        pair = remaining.overlapping(fingers)
+        if fingers.count() != 2 or pair.count() != 2:
+            raise ValueError(f"Invalid gate pair at X{column}")
+        remaining = remaining - pair
+        left, right = sorted(pair.each(), key=lambda p: p.bbox().left)
+        sides = sd.interacting(db.Region(left)) | sd.interacting(db.Region(right))
+        if sides.count() != 3:
+            raise ValueError(f"Invalid diffusion at X{column}")
+        a, center, b = sorted(sides.each(), key=lambda p: p.bbox().left)
+        source = diffusion(db.Region(a), "source")
+        if source != diffusion(db.Region(b), "source"):
+            raise ValueError(f"Split source at X{column}")
+        pins = {"G": terminal(link, "gate"), "D": diffusion(db.Region(center), "drain"),
+                "S": source, "B": body}
+        matches = [k for k, dev in devices.items() if dev == (kind, pins)]
+        if len(matches) > 1:
+            raise ValueError(f"Ambiguous transistor at X{column}")
+        if matches != [key]:
+            raise ValueError(f"Terminal or type mismatch at X{column} for {key[1]} ({pins})")
+        result[key].evidence.append(f"X{column}  " + "  ".join(f"{p}={n}" for p, n in pins.items()))
+        result[key].shapes.extend((indices["poly"], p.transformed(inst.trans).to_dtype(layout.dbu))
+                                  for p in (left, right))
+    return result
