@@ -136,3 +136,27 @@ class DiagnosticReview(unittest.TestCase):
             path.write_text(json.dumps(cfg))
             with self.assertRaisesRegex(ValueError, "project.json: missing technology"):
                 project(path)
+
+
+class InstallerReview(unittest.TestCase):
+    def test_missing_tool(self):
+        import subprocess
+        script = (ROOT / "tools/rocky-local").read_text()
+        start = script.index("required=(")
+        end = script.index("mkdir -p", start)
+        with TemporaryDirectory() as tmp:
+            for missing in ("rpm2archive", "sha256sum", "tar", "curl"):
+                with self.subTest(tool=missing):
+                    env = {"PATH": tmp}
+                    for tool in ("rpm2archive", "sha256sum", "tar", "curl"):
+                        path = Path(tmp) / tool
+                        path.unlink(missing_ok=True)
+                        if tool != missing:
+                            path.symlink_to("/bin/true")
+                    result = subprocess.run(["/bin/bash", "-ec", script[start:end]], env=env,
+                                            text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("Missing required tool: " + missing, result.stderr)
+                    if missing == "curl":
+                        subprocess.run(["/bin/bash", "-ec", script[start:end]], check=True,
+                                       env=dict(env, NETLENS_RPMS=tmp))

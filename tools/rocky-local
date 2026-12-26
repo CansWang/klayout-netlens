@@ -11,7 +11,14 @@ if [[ -e "$dest" || -L "$dest" ]]; then
     echo "Choose a new installation directory. Refusing to overwrite $dest" >&2
     exit 2
 fi
-for tool in rpm2archive sha256sum tar; do command -v "$tool" >/dev/null; done
+required=(rpm2archive sha256sum tar)
+if [[ -z ${NETLENS_RPMS:-} ]]; then required+=(curl); fi
+for tool in "${required[@]}"; do
+    if ! command -v "$tool" >/dev/null; then
+        echo "Missing required tool: $tool. Add it to PATH before installing KLayout." >&2
+        exit 1
+    fi
+done
 mkdir -p "$(dirname "$dest")"
 mkdir "$dest"
 dest=$(cd "$dest" && pwd)
