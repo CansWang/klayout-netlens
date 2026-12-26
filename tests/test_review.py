@@ -116,3 +116,23 @@ class DiagnosticReview(unittest.TestCase):
         route = self.extract()["OUT"]
         self.assertIn("child INV", route.hints[0])
         self.assertEqual(route.status, "unmapped")
+
+    def test_anchor_errors(self):
+        for patch, msg in [({"net": "OUTT"}, "unknown net OUTT"), ({"layer": "M9"}, "unknown layer M9"),
+                           ({"xy_um": [1]}, "finite numbers")]:
+            self.project.config["anchors"] = [dict({"net": "OUT", "layer": "M2", "xy_um": [0, 0]}, **patch)]
+            with self.subTest(msg=msg), self.assertRaisesRegex(ValueError, msg):
+                self.extract()
+
+    def test_project_errors(self):
+        from netlens.model import project
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "project.json"
+            cfg = json.loads((INV / "project.json").read_text())
+            path.write_text(json.dumps(dict(cfg, routing_veiw=True)))
+            with self.assertRaisesRegex(ValueError, "Did you mean routing_view"):
+                project(path)
+            del cfg["technology"]
+            path.write_text(json.dumps(cfg))
+            with self.assertRaisesRegex(ValueError, "project.json: missing technology"):
+                project(path)

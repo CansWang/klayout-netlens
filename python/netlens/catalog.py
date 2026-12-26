@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 from .link import linked_config, live_path, differences, default_name
-from .model import project, read
+from .model import project, read, profile_rules
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 VERSION = 1
@@ -36,19 +36,9 @@ def resolve_pdk(value):
 
 def technology(profile):
     """Translate NetLens layer definitions to KLayout's native Trace Net format."""
-    layers = read(profile / "layers.json")["layers"]
-    rules = read(profile / "connectivity.json")
-    pairs = {}
-    for name, pair in layers.items():
-        if not isinstance(pair, list) or len(pair) != 2 or any(
-                type(n) is not int or n < 0 for n in pair):
-            raise ValueError(f"Invalid layer {name}")
-        pairs[name] = f"{pair[0]}/{pair[1]}"
-    if len(set(pairs.values())) != len(pairs):
-        raise ValueError("Duplicate layer/datatype pair")
+    layers, rules = profile_rules(profile)
+    pairs = {name: f"{a}/{b}" for name, (a, b) in layers.items()}
     metals = set(rules["conductors"])
-    if not metals or not metals <= pairs.keys():
-        raise ValueError("Missing conductor definition")
     props = ET.Element("layer-properties")
     for name, pair in pairs.items():
         item = ET.SubElement(props, "properties")

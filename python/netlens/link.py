@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from .model import project, read
+from .model import project, read, validate_config
 
 
 def live_path(path):
@@ -78,6 +78,7 @@ def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile
         return None
     template = template.expanduser().resolve(strict=True)
     cfg = read(template)
+    validate_config(cfg, template)
     if nickname:
         cfg["registration"] = dict(nickname=nickname, template=str(template), top=top,
                                    circuit=str(live_path(circuit)) if circuit else None)

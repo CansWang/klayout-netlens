@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 import re
 
 from .adapters.align import unit_owners
-from .model import read
+from .model import read, validate_anchor
 
 
 @dataclass
@@ -117,7 +117,8 @@ def extract(db, layout, project):
                 spellings[text.casefold()].add(text)
                 if text in routes:
                     anchor(text, metal, shape.text.trans.disp.to_p(), "label " + label)
-    for pin in project.config.get("anchors", []):
+    for index, pin in enumerate(project.config.get("anchors", [])):
+        validate_anchor(pin, index, routes, rules["conductors"])
         point = db.DPoint(*pin["xy_um"]).to_itype(layout.dbu)
         anchor(pin["net"], pin["layer"], point, "manual " + str(point))
 
