@@ -108,16 +108,15 @@ def test_gui():
     panel.select("IN")
     assert len(panel.markers) == 5
     print("PASS hide, reopen, switch_view", flush=True)
-    if os.environ.get("NETLENS_OTA"):
-        panel = open_project(root / "examples/telescopic_ota/project.json")
-        events()
-        assert len(panel.routes) == 15
-        for name, x, y, _ in panel.canvas.drawing.labels:
-            click(panel.canvas, x, y)
-            assert list(panel.canvas.selected) == [name] and panel.markers, name
-            if name == "NET10" and "NETLENS_SHOTS" in os.environ:
-                assert window.grab().save(os.environ["NETLENS_SHOTS"] + "/ota.png")
-        print("PASS ota_clicks", flush=True)
+    panel = open_project(root / "examples/telescopic_ota/project.json")
+    events()
+    assert len(panel.routes) == 15
+    for name, x, y, _ in panel.canvas.drawing.labels:
+        click(panel.canvas, x, y)
+        assert list(panel.canvas.selected) == [name] and panel.markers, name
+        if name == "NET10" and "NETLENS_SHOTS" in os.environ:
+            assert window.grab().save(os.environ["NETLENS_SHOTS"] + "/ota.png")
+    print("PASS ota_clicks", flush=True)
 
 
 try:

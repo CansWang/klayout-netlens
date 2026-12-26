@@ -1,39 +1,79 @@
-# NetLens
+# NetLens for KLayout
 
-**TL;DR** Click a wire in a schematic to find its route in KLayout. Select a routed shape with KLayout's Select tool to find its net in the schematic. NetLens opens the project in a new tab and overlays temporary markers. It never writes the layout.
+**TL;DR** Open the included telescopic amplifier and click a schematic wire to see its route in KLayout. Select a layout shape to find the net in the schematic. Both examples run directly from this repository.
 
-## Run a project
+GDS is the chip layout file. A net is a set of electrically connected terminals. OTA means operational transconductance amplifier.
 
-**TL;DR** Use Conda for development and the command line. KLayout supplies its own Python and Qt window toolkit for the interactive panel.
+## Try the amplifier
 
-From the repository root, create the environment once.
-
-```sh
-conda env create -f environment.yml
-conda activate netlens
-python -m pip install --no-deps --no-build-isolation -e .
-```
-
-With the environment active, try the self-contained inverter. The sample uses a SPICE circuit description and a tiny GDS layout file with four illustrative routes. Its geometry is intended to test routing, without physical transistors.
+**TL;DR** Run these commands from the repository root in your activated NetLens environment. You need the desktop KLayout application on your path for the last command.
 
 ```sh
-netlens --check examples/inverter/project.json
-netlens examples/inverter/project.json
-```
-
-The first command returns a nonzero exit status if any net lacks a unique route. The interactive command uses the desktop `klayout` executable on your path. Set `NETLENS_KLAYOUT` or use `--klayout /path/to/klayout` to select another version. The Python package installed by Conda's pip step provides the layout engine for checks. The desktop application is installed separately. See [Rocky Linux without sudo](docs/rocky.md).
-
-Select **OUT**, then turn on **Keep nets** and select **IN**. **Auto zoom** fits the selected routes together. **Fit layout** frames all matched routes. **Clear** removes the overlays. Enter a full net name or a unique substring in the search field. Hover over the results text for terminal names and mapping evidence.
-
-For the optional telescopic operational transconductance amplifier (OTA), place the existing ALIGN work directory at `../layout-inspection/work` relative to the repository, or adjust the paths in a local project copy.
-
-```sh
+netlens --check examples/telescopic_ota/project.json
 netlens examples/telescopic_ota/project.json
 ```
 
-## Install as a KLayout add-on
+Expect **15 matched nets**. Click **NET10** to see an internal connection between the input pair and the tail transistor. Try **Keep nets** with **VOUTN** and **VOUTP** to compare the two outputs. **Clear** removes the overlays.
 
-**TL;DR** For a permanent menu entry on Linux, link this checkout into KLayout's per-user Salt package directory and restart KLayout. The command-line launcher also works independently of this step.
+The [amplifier folder](examples/telescopic_ota/) contains the actual GDS from a hypothetical process and the circuit and placement evidence needed for all 15 nets. For a smaller example, run `netlens examples/inverter/project.json`.
+
+## First installation or upgrade
+
+**TL;DR** Start here for a new checkout. If you already have the Conda environment, use the second block to install or refresh both commands.
+
+```sh
+git clone https://github.com/CansWang/klayout-netlens.git
+cd klayout-netlens
+conda env create -f environment.yml
+```
+
+```sh
+conda activate netlens
+python -m pip install --no-deps --no-build-isolation -e .
+netlens --check examples/telescopic_ota/project.json
+netlens examples/telescopic_ota/project.json
+```
+
+Conda supplies the Python layout engine for checks. Install desktop KLayout separately for interactive use. Set `NETLENS_KLAYOUT` to choose its executable. See [Rocky Linux 9.7 without sudo](docs/rocky.md).
+
+## Keep your own layouts outside Git
+
+**TL;DR** Leave the GDS where your layout tool generates it. Run `netlens-link` to create a symbolic link, a local pointer that follows the source file when the tool replaces it.
+
+Try the workflow with the bundled amplifier. Run this from the repository root.
+
+```sh
+project=$(netlens-link examples/telescopic_ota/TELESCOPIC_OTA_0.gds --name ota-demo)
+netlens --check "$project"
+netlens "$project"
+```
+
+The command prints the project path. By default it creates the following files under `~/.local/share/netlens/`, or `$XDG_DATA_HOME/netlens/` if set.
+
+```text
+ota-demo/
+├── TELESCOPIC_OTA_0.gds → original layout file
+└── project.json          local settings referencing the circuit and technology
+```
+
+For a layout from another tool, paste this command and enter the GDS path when prompted.
+
+```sh
+read -r -p "GDS path: " gds
+netlens-link "$gds" --open
+```
+
+A matching adjacent `project.json` enables schematic cross-probing. A bare GDS opens in KLayout for layout inspection. To add the schematic, supply a compatible project with `--template` and the matching circuit with `--circuit`. See [linking external runs](docs/projects.md#linking-external-runs).
+
+Repeat an identical command to reuse a link. Choose a new `--name` if a folder already contains a different project. Reopen after a layout change. Moving or deleting the source breaks the link. NetLens never copies the layout into Git or writes to the source file.
+
+## Configure and test
+
+**TL;DR** Start with the [technology template](profiles/template/). Run `tools/test` for the Python tests and both offscreen KLayout examples.
+
+- [Project and circuit formats](docs/projects.md) cover structural SPICE, ALIGN and JSON. The inverter and OTA have wired drawings. Other circuits use blocks with named terminals.
+- [Technology profiles](profiles/) define metal layers, vias and labels separately from code. NetLens checks known connection points. A matched label alone cannot verify every transistor connection.
+- For a permanent **Tools → NetLens – Open project…** menu on Linux, run the following once from this checkout and restart KLayout. The command-line launcher works independently.
 
 ```sh
 salt="${KLAYOUT_HOME:-$HOME/.klayout}/salt"
@@ -41,19 +81,4 @@ mkdir -p "$salt"
 ln -sT "$PWD" "$salt/netlens"
 ```
 
-Use **Tools → NetLens – Open project…** and select a project file. To remove the link, run `unlink "$salt/netlens"` after confirming it points to this checkout. Only one project panel is active at a time. Switching projects leaves previously opened layouts in their tabs. Reopen the project after edits or a layout reload.
-
-## What is supported
-
-**TL;DR** NetLens matches known circuit connections to metal geometry. It checks the available physical evidence, without performing a transistor-level layout-versus-schematic comparison.
-
-- Inputs include a [structural SPICE subset, ALIGN output and simple JSON](docs/projects.md). Inverters and the supplied OTA have wired schematic drawings. Other designs use automatically arranged blocks with named terminal connections.
-- [Technology profiles](profiles/template) separate layer numbers and connectivity rules from code. Change the profile for a different process design kit (PDK).
-- A match means all provided anchors for a net agree on one conductor cluster. A single label is sufficient to locate a route. It cannot prove that every intended device terminal reaches that route. Unmapped and conflicting nets stay unhighlighted.
-- Extraction flattens a copy of the selected routing layers in memory. Start with small blocks. The current version has no hierarchical browsing, automatic analog placement for arbitrary topologies, or direct import of KLayout technology rules.
-
-## Tests
-
-**TL;DR** With the Conda environment active, run `tools/test`. For the external amplifier regression use `NETLENS_OTA=1 tools/test`.
-
-The runner creates a unique folder under `TMPDIR`, uses a private KLayout home, and prints the location of the offscreen log. Choose a scratch directory for `TMPDIR`. Set `NETLENS_SHOTS` to an existing directory to capture test windows. The unit tests use the installed Python layout engine. The graphical tests start the selected KLayout executable, load the package and send mouse events in both directions. See [the test matrix](docs/rocky.md).
+Remove only this link with `unlink "$salt/netlens"` after confirming its target. The test runner uses a private KLayout home under `TMPDIR` and prints its log location. Set `NETLENS_SHOTS` to an existing directory to save screenshots.

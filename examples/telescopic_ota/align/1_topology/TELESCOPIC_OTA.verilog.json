@@ -1,0 +1,151 @@
+{
+  "modules": [
+    {
+      "name": "TELESCOPIC_OTA",
+      "parameters": [
+        "VBIASN",
+        "VBIASP1",
+        "VBIASP2",
+        "VINN",
+        "VINP",
+        "VOUTN",
+        "VOUTP",
+        "ID",
+        "VDD",
+        "0"
+      ],
+      "instances": [
+        {
+          "abstract_template_name": "SCM_NMOS_57015810",
+          "instance_name": "X_M1_M2",
+          "fa_map": [
+            {
+              "formal": "DA",
+              "actual": "ID"
+            },
+            {
+              "formal": "DB",
+              "actual": "NET10"
+            },
+            {
+              "formal": "S",
+              "actual": "0"
+            }
+          ]
+        },
+        {
+          "abstract_template_name": "CMC_PMOS_51983143",
+          "instance_name": "X_M10_M9",
+          "fa_map": [
+            {
+              "formal": "DA",
+              "actual": "NET012"
+            },
+            {
+              "formal": "DB",
+              "actual": "NET06"
+            },
+            {
+              "formal": "G",
+              "actual": "VBIASP2"
+            },
+            {
+              "formal": "S",
+              "actual": "VDD"
+            }
+          ]
+        },
+        {
+          "abstract_template_name": "CMC_S_NMOS_B_73061948",
+          "instance_name": "X_M5_M6",
+          "fa_map": [
+            {
+              "formal": "B",
+              "actual": "0"
+            },
+            {
+              "formal": "DA",
+              "actual": "VOUTN"
+            },
+            {
+              "formal": "DB",
+              "actual": "VOUTP"
+            },
+            {
+              "formal": "G",
+              "actual": "VBIASN"
+            },
+            {
+              "formal": "SA",
+              "actual": "NET8"
+            },
+            {
+              "formal": "SB",
+              "actual": "NET014"
+            }
+          ]
+        },
+        {
+          "abstract_template_name": "CMC_S_PMOS_B_41456065",
+          "instance_name": "X_M7_M8",
+          "fa_map": [
+            {
+              "formal": "B",
+              "actual": "VDD"
+            },
+            {
+              "formal": "DA",
+              "actual": "VOUTN"
+            },
+            {
+              "formal": "DB",
+              "actual": "VOUTP"
+            },
+            {
+              "formal": "G",
+              "actual": "VBIASP1"
+            },
+            {
+              "formal": "SA",
+              "actual": "NET06"
+            },
+            {
+              "formal": "SB",
+              "actual": "NET012"
+            }
+          ]
+        },
+        {
+          "abstract_template_name": "DP_NMOS_B_44742353",
+          "instance_name": "X_M3_M4",
+          "fa_map": [
+            {
+              "formal": "B",
+              "actual": "0"
+            },
+            {
+              "formal": "DA",
+              "actual": "NET8"
+            },
+            {
+              "formal": "DB",
+              "actual": "NET014"
+            },
+            {
+              "formal": "GA",
+              "actual": "VINP"
+            },
+            {
+              "formal": "GB",
+              "actual": "VINN"
+            },
+            {
+              "formal": "S",
+              "actual": "NET10"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

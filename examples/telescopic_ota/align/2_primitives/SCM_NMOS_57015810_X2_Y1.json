@@ -1,0 +1,37 @@
+{
+  "terminals": [
+    {
+      "netType": "pin",
+      "netName": "DB",
+      "layer": "M2",
+      "rect": [
+        444,
+        152,
+        676,
+        184
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "DA",
+      "layer": "M3",
+      "rect": [
+        300,
+        48,
+        340,
+        960
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "S",
+      "layer": "M3",
+      "rect": [
+        460,
+        216,
+        500,
+        1800
+      ]
+    }
+  ]
+}

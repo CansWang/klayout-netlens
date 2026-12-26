@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -119,7 +118,6 @@ class Routing(unittest.TestCase):
         self.assertEqual(at_point(routes, point, self.layout.find_layer(3, 0)), ["IN"])
 
 
-@unittest.skipUnless(os.environ.get("NETLENS_OTA"), "External ALIGN example not requested")
 class Align(unittest.TestCase):
     def test_ota(self):
         design = project(OTA)

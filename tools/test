@@ -12,7 +12,7 @@ ln -s "$PWD" "$KLAYOUT_HOME/salt/netlens"
 echo "Test files: $run"
 python -m unittest discover -s tests -v
 netlens --check examples/inverter/project.json
-if [[ -n ${NETLENS_OTA:-} ]]; then netlens --check examples/telescopic_ota/project.json; fi
+netlens --check examples/telescopic_ota/project.json
 timeout -k 2 30 "${NETLENS_KLAYOUT:-klayout}" -ne -t -nc -z -r "$PWD/tests/gui.py" 2>&1 | tee "$run/gui.log"
 grep -qx 'PASS GUI' "$run/gui.log"
 if grep -qE '^ERROR:|Traceback' "$run/gui.log"; then exit 1; fi

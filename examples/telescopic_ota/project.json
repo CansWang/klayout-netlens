@@ -2,11 +2,13 @@
   "name": "Telescopic OTA",
   "technology": "../../profiles/align_example",
   "routing_view": true,
-  "layout": "../../../layout-inspection/work/TELESCOPIC_OTA_0.gds",
+  "layout": "TELESCOPIC_OTA_0.gds",
   "top": "TELESCOPIC_OTA_0",
   "circuit": {
-    "format": "align", "path": "../../../layout-inspection/work",
-    "top": "TELESCOPIC_OTA", "units_um": 0.001
+    "format": "align",
+    "path": "align",
+    "top": "TELESCOPIC_OTA",
+    "units_um": 0.001
   },
   "drawing": "telescopic_ota"
 }

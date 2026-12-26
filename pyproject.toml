@@ -10,6 +10,7 @@ description = "Read-only schematic and layout cross-probing for KLayout"
 
 [project.scripts]
 netlens = "netlens.cli:main"
+netlens-link = "netlens.link:main"
 
 [tool.setuptools.packages.find]
 where = ["python"]

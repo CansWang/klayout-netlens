@@ -20,7 +20,7 @@ For a custom destination, pass a new path as the first argument. For offline ins
 
 ## Tested configurations
 
-**TL;DR** All four configurations passed offscreen panel tests for the inverter and external amplifier. Offscreen testing exercises the graphical application without a monitor.
+**TL;DR** All four configurations passed offscreen panel tests for the inverter and bundled amplifier. Offscreen testing exercises the graphical application without a monitor.
 
 | System | KLayout | Embedded Python | Runtime used |
 |---|---|---|---|

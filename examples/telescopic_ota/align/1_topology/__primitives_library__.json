@@ -1,0 +1,140 @@
+[
+  {
+    "name": "NMOS_RVT",
+    "base": "NMOS"
+  },
+  {
+    "name": "SCM_NMOS_57015810",
+    "base": null,
+    "elements": [
+      {
+        "name": "M1",
+        "model": "NMOS_RVT",
+        "pins": {
+          "D": "DA",
+          "G": "DA",
+          "S": "S",
+          "B": "S"
+        }
+      },
+      {
+        "name": "M2",
+        "model": "NMOS_RVT",
+        "pins": {
+          "D": "DB",
+          "G": "DA",
+          "S": "S",
+          "B": "S"
+        }
+      }
+    ]
+  },
+  {
+    "name": "PMOS_RVT",
+    "base": "PMOS"
+  },
+  {
+    "name": "CMC_PMOS_51983143",
+    "base": null,
+    "elements": [
+      {
+        "name": "M1",
+        "model": "PMOS_RVT",
+        "pins": {
+          "D": "DA",
+          "G": "G",
+          "S": "S",
+          "B": "S"
+        }
+      },
+      {
+        "name": "M2",
+        "model": "PMOS_RVT",
+        "pins": {
+          "D": "DB",
+          "G": "G",
+          "S": "S",
+          "B": "S"
+        }
+      }
+    ]
+  },
+  {
+    "name": "CMC_S_NMOS_B_73061948",
+    "base": null,
+    "elements": [
+      {
+        "name": "M1",
+        "model": "NMOS_RVT",
+        "pins": {
+          "D": "DA",
+          "G": "G",
+          "S": "SA",
+          "B": "B"
+        }
+      },
+      {
+        "name": "M2",
+        "model": "NMOS_RVT",
+        "pins": {
+          "D": "DB",
+          "G": "G",
+          "S": "SB",
+          "B": "B"
+        }
+      }
+    ]
+  },
+  {
+    "name": "CMC_S_PMOS_B_41456065",
+    "base": null,
+    "elements": [
+      {
+        "name": "M1",
+        "model": "PMOS_RVT",
+        "pins": {
+          "D": "DA",
+          "G": "G",
+          "S": "SA",
+          "B": "B"
+        }
+      },
+      {
+        "name": "M2",
+        "model": "PMOS_RVT",
+        "pins": {
+          "D": "DB",
+          "G": "G",
+          "S": "SB",
+          "B": "B"
+        }
+      }
+    ]
+  },
+  {
+    "name": "DP_NMOS_B_44742353",
+    "base": null,
+    "elements": [
+      {
+        "name": "M1",
+        "model": "NMOS_RVT",
+        "pins": {
+          "D": "DA",
+          "G": "GA",
+          "S": "S",
+          "B": "B"
+        }
+      },
+      {
+        "name": "M2",
+        "model": "NMOS_RVT",
+        "pins": {
+          "D": "DB",
+          "G": "GB",
+          "S": "S",
+          "B": "B"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,70 @@
+{
+  "terminals": [
+    {
+      "netType": "pin",
+      "netName": "DA",
+      "layer": "M2",
+      "rect": [
+        284,
+        68,
+        996,
+        100
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "DB",
+      "layer": "M2",
+      "rect": [
+        444,
+        152,
+        1156,
+        184
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "GA",
+      "layer": "M2",
+      "rect": [
+        284,
+        908,
+        996,
+        940
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "GB",
+      "layer": "M2",
+      "rect": [
+        444,
+        992,
+        1156,
+        1024
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "S",
+      "layer": "M2",
+      "rect": [
+        204,
+        236,
+        1236,
+        268
+      ]
+    },
+    {
+      "netType": "pin",
+      "netName": "B",
+      "layer": "M2",
+      "rect": [
+        284,
+        1748,
+        1156,
+        1780
+      ]
+    }
+  ]
+}

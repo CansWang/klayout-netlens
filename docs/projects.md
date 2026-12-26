@@ -44,3 +44,34 @@
   "devices": [{"name": "R1", "kind": "R", "pins": {"+": "A", "-": "B"}}]
 }
 ```
+
+## Linking external runs
+
+**TL;DR** Use a project template for the same design and technology. Link to the output in place. A bare layout has no circuit description, so it opens in the standard viewer.
+
+For an ALIGN run of the same telescopic amplifier, set the run directory when prompted. The example below expects the same top cell, primitive naming convention and process as the bundled design.
+
+```sh
+read -r -p "ALIGN work directory: " run
+project=$(netlens-link "$run/TELESCOPIC_OTA_0.gds" \
+  --name ota-run \
+  --template examples/telescopic_ota/project.json \
+  --circuit "$run")
+netlens --check "$project"
+netlens "$project"
+```
+
+For a SPICE example, use the bundled inverter as a template. These paths work directly from the repository root.
+
+```sh
+netlens-link examples/inverter/routing.gds \
+  --name inverter-demo \
+  --template examples/inverter/project.json \
+  --circuit examples/inverter/inverter.sp \
+  --technology profiles/template \
+  --top INV --open
+```
+
+The template selects the circuit reader, schematic style and circuit top. The `--top` option overrides only the layout top cell. If the netlist, pin locations or technology change between runs, point to the corresponding updated files and rerun the check. A layout link alone cannot update stale circuit evidence.
+
+The output is the path to the generated project or, for a bare layout, the linked GDS. `--workspace` overrides the local parent directory. Use a private directory outside version control. The project stores absolute paths to the circuit, technology and optional display file. Only the GDS is linked. Existing files and edited project settings are preserved. Use a separate name for each saved run. Remove the local symbolic link to detach it without deleting the original.
