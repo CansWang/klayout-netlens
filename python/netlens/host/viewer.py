@@ -124,7 +124,7 @@ class Inspector:
     def zoom(self, names):
         bounds = pya.DBox()
         for name in names:
-            for _, poly in self.targets[name].shapes:
+            for _, poly in self.targets[name].visible_shapes:
                 bounds += poly.bbox()
         if not bounds.empty():
             self.view.zoom_box(bounds.enlarged(max(.12, .09*max(bounds.width(), bounds.height()))))
@@ -166,7 +166,11 @@ class Inspector:
         if not polygon.inside(center):
             center = next(polygon.each_point_hull())
         point = (obj.trans() * center).to_dtype(self.layout.dbu)
-        hits = at_point(self.routes, point, obj.layer)
+        hits = at_point(self.routes, point, obj.layer, diagnostics=True)
+        if len(hits) > 1 and all(self.routes[n].errors for n in hits):
+            self.select(hits[0])
+            self.info.text = "<b>Conflicting nets</b> · " + escape(", ".join(hits))
+            return
         if not hits and self.devices:
             # The center of a long poly line may lie outside its channel.
             placed = polygon.transformed(obj.trans()).to_dtype(self.layout.dbu)
@@ -204,7 +208,10 @@ class Inspector:
                               f" · {count}/{len(self.routes)} nets matched")
         else:
             route = self.targets[name]
-            if route.status == "matched" and name not in selected:
+            if route.diagnostic_shapes:
+                shared = any(error.startswith("Shared route:") for error in route.errors)
+                selected[name] = "#ff4545" if shared else "#ff942e"
+            elif route.status == "matched" and name not in selected:
                 selected[name] = next_color(selected)
             elif route.status != "matched" and not toggle:
                 selected.clear()
@@ -217,13 +224,13 @@ class Inspector:
                 unit, label = "shapes", name
                 detail = route.errors or self.design.circuit.terminals(name)
                 hint = detail + route.evidence
-            self.info.text = (f"<b>{escape(label)}</b> · {route.status} · {len(route.shapes)} {unit}<br>"
+            self.info.text = (f"<b>{escape(label)}</b> · {route.status} · {len(route.visible_shapes)} {unit}<br>"
                               + escape("  ".join(detail[:3])))
             self.info.toolTip = escape("\n".join(hint))
             if self.auto.checked and selected:
                 self.zoom(selected)
         for net, color in selected.items():
-            for _, poly in self.targets[net].shapes:
+            for _, poly in self.targets[net].visible_shapes:
                 marker = pya.Marker(self.view)
                 marker.set_polygon(poly)
                 marker.color = int(color[1:], 16)

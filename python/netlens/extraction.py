@@ -13,6 +13,11 @@ class Route:
     shapes: list = field(default_factory=list)
     errors: list = field(default_factory=list)
     clusters: set = field(default_factory=set)
+    diagnostic_shapes: list = field(default_factory=list)
+
+    @property
+    def visible_shapes(self):
+        return self.diagnostic_shapes if self.errors else self.shapes
 
     @property
     def status(self):
@@ -116,20 +121,21 @@ def extract(db, layout, project):
         for cid in route.clusters:
             if len(owners[cid]) > 1:
                 route.errors.append("Shared route: " + ", ".join(sorted(owners[cid])))
-        if route.errors:
-            continue
+        # Only the viewer may use diagnostic geometry. A failed match must
+        # never become terminal evidence for device recognition.
+        output = route.diagnostic_shapes if route.errors else route.shapes
         for cid in route.clusters:
             for layer, region in layers.items():
                 polygons = l2n.shapes_of_net(clusters[cid], region, True)
-                route.shapes.extend((indices[layer], p.to_dtype(layout.dbu)) for p in polygons.each())
+                output.extend((indices[layer], p.to_dtype(layout.dbu)) for p in polygons.each())
     return routes
 
 
-def at_point(routes, point, layer=None):
+def at_point(routes, point, layer=None, *, diagnostics=False):
     """Resolve all candidates so a crossing on different metals is never guessed."""
     return [name for name, route in routes.items()
             if any((layer is None or layer == index) and poly.inside(point)
-                   for index, poly in route.shapes)]
+                   for index, poly in (route.visible_shapes if diagnostics else route.shapes))]
 
 
 def extract_devices(db, layout, project, routes):

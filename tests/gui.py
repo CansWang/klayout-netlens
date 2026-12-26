@@ -179,6 +179,16 @@ def test_gui():
         assert count == tabs + 2 and panel.routes["OUT"].status == "matched"
         changed = pya.Layout()
         changed.read(str(live))
+        bridge = changed.top_cell().shapes(changed.find_layer(3, 0))
+        bar = bridge.insert(pya.Box(1250, 2675, 4800, 2900))
+        changed.write(str(live))
+        panel = open_project(cfg)
+        events()
+        select_shape(panel, (3, 0), 3025)
+        assert "IN, OUT" in panel.info.text and panel.markers
+        assert all(m.color == 0xffff4545 for m in panel.markers)
+        print("PASS short_overlay", flush=True)
+        bridge.erase(bar)
         changed.top_cell().shapes(changed.find_layer(3, 4)).clear()
         changed.write(str(live))
         panel = open_project(cfg)

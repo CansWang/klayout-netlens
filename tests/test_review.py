@@ -42,3 +42,34 @@ class SpiceReview(unittest.TestCase):
                 text = f".subckt inv in out {header}\nR1 in out 1k\n.ends\nX1 A B inv w = 3"
                 self.assertEqual(self.read(text, top="inv").ports, {"in", "out"})
                 self.assertEqual(self.read(text).nets, {"A", "B"})
+
+
+class DiagnosticReview(unittest.TestCase):
+    def setUp(self):
+        import klayout.db as db
+        from netlens.model import project
+        self.db = db
+        self.project = project(INV / "project.json")
+        self.layout = db.Layout(True)
+        self.layout.read(str(self.project.layout))
+        self.top = self.layout.top_cell()
+        self.metal = self.layout.find_layer(3, 0)
+
+    def extract(self):
+        from netlens.extraction import extract
+        return extract(self.db, self.layout, self.project)
+
+    def test_conflict_geometry(self):
+        from netlens.extraction import at_point
+        self.top.shapes(self.metal).insert(self.db.Box(1250, 2675, 4800, 2900))
+        routes = self.extract()
+        point = self.db.DPoint(3, 2.8)
+        self.assertFalse(at_point(routes, point, self.metal))
+        self.assertEqual(at_point(routes, point, self.metal, diagnostics=True), ["IN", "OUT"])
+
+    def test_disconnected_geometry(self):
+        self.top.shapes(self.metal).insert(self.db.Box(7000, 0, 8000, 1000))
+        self.top.shapes(self.layout.find_layer(3, 4)).insert(self.db.Text("OUT", 7500, 500))
+        route = self.extract()["OUT"]
+        self.assertEqual(len(route.diagnostic_shapes), 6)
+        self.assertFalse(route.shapes)

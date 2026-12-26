@@ -82,6 +82,7 @@ For an editable install, the catalog belongs to that checkout. A standalone pack
 
 - [Project and circuit formats](docs/projects.md) cover structural SPICE, ALIGN and JSON. The inverter and OTA have wired drawings. Other circuits use blocks with named terminals.
 - [Technology profiles](profiles/) define metal layers, vias and labels separately from code. NetLens checks known connection points. A matched label alone cannot verify every transistor connection.
+- **Conflicts.** Red overlays mark shared conductors. Orange overlays show disconnected or otherwise disputed routes. Select a shared conductor to see the conflicting names. These shapes are excluded from transistor matching.
 - For a permanent **Tools → NetLens – Open project…** menu on Linux, run the following once from this checkout and restart KLayout. The command-line launcher works independently.
 
 ```sh
