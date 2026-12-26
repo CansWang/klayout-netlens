@@ -60,6 +60,7 @@ class Inspector:
         scroll.setWidget(self.canvas)
         box.addWidget(scroll, 1)
         self.info = pya.QLabel(panel)
+        self.info.textFormat = pya.Qt.RichText
         self.info.setAlignment(pya.Qt.AlignCenter)
         self.info.setStyleSheet("font-size: 12px;")
         self.info.wordWrap = True
@@ -226,7 +227,7 @@ class Inspector:
                 hint = detail + route.evidence
             self.info.text = (f"<b>{escape(label)}</b> · {route.status} · {len(route.visible_shapes)} {unit}<br>"
                               + escape("  ".join(detail[:3])))
-            self.info.toolTip = escape("\n".join(hint))
+            self.info.toolTip = "<qt>" + "<br>".join(escape(line) for line in hint) + "</qt>"
             if self.auto.checked and selected:
                 self.zoom(selected)
         for net, color in selected.items():

@@ -67,6 +67,17 @@ def test_gui():
         assert list(panel.canvas.selected) == [name], (name, panel.canvas.selected)
         assert len(panel.markers) == (5 if name in ("IN", "OUT") else 1)
     print("PASS package, open_menu, inverter_clicks", flush=True)
+    panel.names.update({"alias1": "A&B", "alias2": "A&C"})
+    panel.search.text = "A&"
+    panel.find()
+    assert panel.info.textFormat == pya.Qt.RichText
+    assert panel.info.text == "A&amp;B, A&amp;C"
+    panel.names.clear()
+    panel.routes["OUT"].evidence.extend(["XI<0>/M1.D", "A&B"])
+    panel.select("OUT")
+    assert panel.info.toolTip.startswith("<qt>")
+    assert "XI&lt;0&gt;/M1.D<br>A&amp;B" in panel.info.toolTip
+    print("PASS escaped_hits, multiline_tooltip", flush=True)
     panel.fit.click()
     panel.auto.checked = False
     full = panel.view.box()
