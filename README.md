@@ -4,9 +4,47 @@
 
 GDS is the chip layout file. A net is a set of electrically connected terminals. OTA means operational transconductance amplifier. A PDK is a process design kit. Its NetLens profile defines the layout layers and the rules for connecting them.
 
+## First installation or upgrade
+
+**TL;DR** Clone the repository and install NetLens in Conda. The Python package handles layout checks. Interactive viewing also needs the KLayout desktop application.
+
+For a new installation, run this once in a shell with Conda available.
+
+```sh
+git clone https://github.com/CansWang/klayout-netlens.git
+cd klayout-netlens
+conda env create -f environment.yml
+```
+
+For both a new install and an upgrade, run the following from the repository root.
+
+```sh
+conda activate netlens
+python -m pip install --no-deps --no-build-isolation -e .
+```
+
+## Install KLayout without sudo on Rocky Linux 9.7
+
+**TL;DR** On Rocky Linux 9.7 x86-64, the included installer puts KLayout 0.30.14 under your home directory. Skip this step if a compatible desktop KLayout already runs with `klayout -v`.
+
+You need Bash, curl, rpm2archive, sha256sum, tar, about 1 GiB of free space and a graphical display for the viewer. Run the installer once from the repository root.
+
+```sh
+tools/rocky-local
+```
+
+Set the executable in each new shell before opening NetLens. The version check should print KLayout 0.30.14.
+
+```sh
+export NETLENS_KLAYOUT="$HOME/.local/opt/netlens-klayout-0.30.14/klayout"
+"$NETLENS_KLAYOUT" -v
+```
+
+See the [Rocky installation guide](docs/rocky.md) for offline packages and custom locations. On other systems, install [desktop KLayout](https://www.klayout.de/build.html) for your platform.
+
 ## Try the amplifier
 
-**TL;DR** Run these commands from the repository root in your activated NetLens environment. You need the desktop KLayout application on your path for the last command.
+**TL;DR** Run these commands from the repository root in your activated NetLens environment. You need the desktop KLayout application on your path or selected with `NETLENS_KLAYOUT` for the last command.
 
 ```sh
 netlens --check examples/telescopic_ota/project.json
@@ -24,25 +62,6 @@ Expect **15 matched nets** from `--check`. The viewer also checks **10 transisto
 The [device rules](docs/projects.md#align-device-highlighting) support the single-row ALIGN geometry in this example. Profiles without device rules keep the original net probing workflow.
 
 The [amplifier folder](examples/telescopic_ota/) contains the actual GDS from a hypothetical process and the circuit and placement evidence needed for all 15 nets. For a smaller example, run `netlens examples/inverter/project.json`.
-
-## First installation or upgrade
-
-**TL;DR** Start here for a new checkout. If you already have the Conda environment, use the second block to install or refresh both commands.
-
-```sh
-git clone https://github.com/CansWang/klayout-netlens.git
-cd klayout-netlens
-conda env create -f environment.yml
-```
-
-```sh
-conda activate netlens
-python -m pip install --no-deps --no-build-isolation -e .
-netlens --check examples/telescopic_ota/project.json
-netlens examples/telescopic_ota/project.json
-```
-
-Conda supplies the Python layout engine for checks. Install desktop KLayout separately for interactive use. Set `NETLENS_KLAYOUT` to choose its executable. See [Rocky Linux 9.7 without sudo](docs/rocky.md).
 
 ## Add a layout once and open it from anywhere
 
