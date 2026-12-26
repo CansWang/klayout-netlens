@@ -80,7 +80,8 @@ def project(path):
     if src["format"] == "align":
         circuit = align.load(source, src["top"])
     elif src["format"] == "spice":
-        circuit = spice.load(source, src.get("top"), src.get("models", {}))
+        circuit = spice.load(source, src.get("top"), src.get("models", {}),
+                             first_line_title=src.get("first_line_title", False))
     elif src["format"] == "json":
         data = read(source)
         circuit = Circuit(set(data.get("ports", [])))

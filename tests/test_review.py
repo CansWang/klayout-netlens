@@ -28,3 +28,17 @@ class SpiceReview(unittest.TestCase):
                             "X1 IN out buf\nX2 OUT Final buf")
         self.assertEqual(circuit.nets, {"IN", "out", "Final", "X1/Mid", "X2/Mid"})
         self.assertEqual(circuit.devices["X2", "R1"][1]["+"], "out")
+
+    def test_title(self):
+        text = "Common source amplifier stage\nM1 out in 0 0 NMOS"
+        with self.assertRaisesRegex(ValueError, "first_line_title"):
+            self.read(text)
+        self.assertEqual(self.read(text, first_line_title=True).nets, {"in", "out", "0"})
+        self.assertEqual(self.read("C1 a b 2p").nets, {"a", "b"})
+
+    def test_parameters(self):
+        for header in ("w=1 l=2", "PARAMS: w=1", "w = 1"):
+            with self.subTest(header=header):
+                text = f".subckt inv in out {header}\nR1 in out 1k\n.ends\nX1 A B inv w = 3"
+                self.assertEqual(self.read(text, top="inv").ports, {"in", "out"})
+                self.assertEqual(self.read(text).nets, {"A", "B"})

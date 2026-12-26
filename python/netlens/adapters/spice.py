@@ -1,11 +1,29 @@
 """Structural SPICE subset. Never execute controls or resolve external includes."""
+import re
+
 from ..model import Circuit
 
 
-def load(path, top=None, models=None):
+def positional(args):
+    """Stop before parameter declarations, including a spaced assignment."""
+    for i, value in enumerate(args):
+        if value.upper() == "PARAMS:" or "=" in value:
+            if value.startswith("="):
+                if not i:
+                    raise ValueError("Missing parameter name")
+                i -= 1
+            return args[:i]
+    return args
+
+
+def load(path, top=None, models=None, *, first_line_title=False):
     models = {k.upper(): v.upper() for k, v in (models or {}).items()}
     lines = []
-    for raw in path.read_text().splitlines():
+    if type(first_line_title) is not bool:
+        raise ValueError("circuit.first_line_title must be a boolean")
+    for number, raw in enumerate(path.read_text().splitlines()):
+        if number == 0 and first_line_title:
+            continue
         line = raw.split("$")[0].split(";")[0].strip()
         if not line or line.startswith("*"):
             continue
@@ -17,12 +35,15 @@ def load(path, top=None, models=None):
             lines.append(line)
     cells = {"": ([], [])}
     scope = ""
-    for line in lines:
+    for index, line in enumerate(lines):
         tag, *args = line.split()
         op = tag.upper()
         if op == ".SUBCKT":
             if scope or not args or args[0].upper() in cells:
                 raise ValueError(f"Invalid or duplicate subcircuit {line}")
+            args = positional(args)
+            if not args:
+                raise ValueError("Missing subcircuit name")
             scope = args[0].upper()
             if len({n.casefold() for n in args[1:]}) != len(args)-1:
                 raise ValueError(f"Duplicate port in {scope}")
@@ -36,6 +57,10 @@ def load(path, top=None, models=None):
         elif op == ".END":
             break
         elif op[0] in "MRCX":
+            if (index == 0 and op[0] in "RC" and len(args) >= 3
+                    and re.fullmatch(r"[A-Za-z_]+", args[2])):
+                raise ValueError("Ambiguous first line. Mark titles with * or set "
+                                 "circuit.first_line_title=true. Use braces for symbolic values.")
             cells[scope][1].append((tag, args))
         else:
             raise ValueError(f"Unsupported SPICE statement {tag}")
@@ -59,9 +84,7 @@ def load(path, top=None, models=None):
         for tag, args in cells[cell][1]:
             op = tag[0].upper()
             if op == "X":
-                params = next((i for i, a in enumerate(args)
-                               if "=" in a or a.upper() == "PARAMS:"), len(args))
-                nodes = args[:params]
+                nodes = positional(args)
                 if not nodes or nodes[-1].upper() not in cells:
                     raise ValueError(f"Unknown subcircuit on {tag}")
                 child = nodes[-1].upper()
