@@ -1,5 +1,7 @@
 """Run inside KLayout with the package installed in an isolated KLAYOUT_HOME."""
 import os
+import json
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import traceback
 import sys
@@ -106,6 +108,13 @@ def test_gui():
     panel = open_project(project)
     events()
     assert panel.active()
+    tabs, width, dock = window.views(), panel.view.viewport_width(), panel.dock
+    for _ in range(5):
+        panel = open_project(project)
+        events()
+        assert window.views() == tabs and panel.dock == dock
+        assert panel.view.viewport_width() == width, (width, panel.view.viewport_width())
+    print("PASS reopen_stable", width, flush=True)
     window.create_view()
     panel.select("OUT")
     assert not panel.markers
@@ -158,6 +167,27 @@ def test_gui():
     assert list(panel.canvas.selected) == [("X_M3_M4", "M1")], panel.info.text
     print("PASS reverse_poly", flush=True)
     check_multi_select(panel, window)
+    with TemporaryDirectory() as tmp:
+        from netlens.link import linked_config
+        live = Path(tmp) / "live.gds"
+        live.write_bytes((project.parent / "routing.gds").read_bytes())
+        cfg = live.with_suffix(".json")
+        cfg.write_text(json.dumps(linked_config(live, project, None, None, None)))
+        panel = open_project(cfg)
+        events()
+        count = window.views()
+        assert count == tabs + 2 and panel.routes["OUT"].status == "matched"
+        changed = pya.Layout()
+        changed.read(str(live))
+        changed.top_cell().shapes(changed.find_layer(3, 4)).clear()
+        changed.write(str(live))
+        panel = open_project(cfg)
+        events()
+        assert window.views() == count and panel.routes["OUT"].status == "unmapped"
+        panel = open_project(project)
+        events()
+        assert window.views() == count and panel.routes["OUT"].status == "matched"
+        print("PASS live_reload, switch_back", flush=True)
 
 
 def check_multi_select(panel, window):

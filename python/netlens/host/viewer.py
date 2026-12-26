@@ -1,5 +1,6 @@
 """The only long-lived objects belong to the active NetLens panel."""
 from html import escape
+from pathlib import Path
 
 import pya
 
@@ -29,13 +30,14 @@ def next_color(selected):
 
 
 class Inspector:
-    def __init__(self, window, design, view, routes, devices, drawing):
+    def __init__(self, window, design, view, routes, devices, drawing, dock=None):
         self.window, self.design, self.view = window, design, view
         self.layout = view.active_cellview().layout()
         self.routes, self.devices, self.markers = routes, devices, []
         self.targets = {**routes, **devices}
         self.names = {k: drawing.device_targets[k][0] for k in devices}
-        self.dock = pya.QDockWidget("NetLens  ·  " + design.config["name"], window)
+        self.dock = dock if dock is not None else pya.QDockWidget(window)
+        self.dock.windowTitle = "NetLens  ·  " + design.config["name"]
         self.dock.objectName = "netlens_inspector"
         panel = pya.QWidget(self.dock)
         box = pya.QVBoxLayout(panel)
@@ -72,10 +74,13 @@ class Inspector:
             controls.addWidget(button)
         box.addLayout(controls)
         self.dock.setWidget(panel)
-        window.addDockWidget(pya.Qt.LeftDockWidgetArea, self.dock, pya.Qt.Horizontal)
+        if dock is None:
+            window.addDockWidget(pya.Qt.LeftDockWidgetArea, self.dock, pya.Qt.Horizontal)
+        else:
+            self.dock.show()
         self.timer = pya.QTimer(panel)
         self.timer.singleShot = True
-        self.timer.timeout += self.size_panel
+        self.timer.timeout += self.size_panel if dock is None else self.fit_all
         self.timer.start(0)
         self.dock.visibilityChanged += self.visibility
         view.on_cellview_changed += self.reset
@@ -91,8 +96,8 @@ class Inspector:
             self.view.on_cellview_changed -= self.reset
             self.view.on_selection_changed -= self.from_layout
         self.dock.visibilityChanged -= self.visibility
-        self.window.removeDockWidget(self.dock)
-        self.dock.deleteLater()
+        self.dock.widget.hide()
+        self.dock.widget.deleteLater()
 
     def size_panel(self):
         self.window.resizeDocks([self.dock], [min(470, int(self.window.width*.34))], pya.Qt.Horizontal)
@@ -257,7 +262,20 @@ def open_project(path):
     design = project(path)
     drawing = make_drawing(design)
     window = pya.Application.instance().main_window()
-    cv = window.load_layout(str(design.layout), 1)
+    previous = getattr(pya, "_netlens", None)
+    identity = Path(path).resolve()
+    # Reuse only our own clean, single-layout tab. Never replace user edits.
+    tabs = getattr(previous, "tabs", {}).copy()
+    tabs = {key: v for key, v in tabs.items() if not v._destroyed()}
+    view = tabs.get(identity)
+    reuse = (view is not None and view.cellviews() == 1 and not view.is_dirty()
+             and Path(view.active_cellview().filename()).resolve() == design.layout)
+    if reuse:
+        window.current_view_index = next(i for i in range(window.views()) if window.view(i) == view)
+        view.reload_layout(0)
+        cv = view.active_cellview()
+    else:
+        cv = window.load_layout(str(design.layout), 1)
     try:
         layout = cv.layout()
         top = layout.cell(design.config["top"])
@@ -273,12 +291,15 @@ def open_project(path):
         if "display" in design.config:
             view.load_layer_props(str(design.root / design.config["display"]))
     except Exception:
-        window.close_current_view()
+        if not reuse:
+            window.close_current_view()
         raise
-    previous = getattr(pya, "_netlens", None)
     if previous:
         previous.dispose()
-    pya._netlens = Inspector(window, design, view, routes, devices, drawing)
+    pya._netlens = Inspector(window, design, view, routes, devices, drawing,
+                             previous.dock if previous else None)
+    tabs[identity] = view
+    pya._netlens.tabs = tabs
     return pya._netlens
 
 
