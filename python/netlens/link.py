@@ -18,9 +18,17 @@ def live_path(path):
     return clean
 
 
+def layout_path(path):
+    path = live_path(path)
+    raw = path.with_suffix("") if path.suffix.lower() == ".gz" else path
+    if not path.is_file() or raw.suffix.lower() not in (".gds", ".gdsii", ".gds2", ".oas", ".oasis"):
+        raise ValueError(f"Expected an existing GDS or OASIS file (optionally .gz): {path}")
+    return path
+
+
 def default_name(root, layout, link_name):
     """Prefer a prior registration, even if the original short name was freed."""
-    stem = layout.stem
+    stem = Path(layout.stem).stem if layout.suffix.lower() == ".gz" else layout.stem
     prefix = f"{stem}-{layout.parent.name or 'run'}"
     first_free = None
     # Inspect only names this policy could have generated.
@@ -96,9 +104,7 @@ def linked_config(layout, template, circuit, profile, top, *, allow_bare_profile
 
 def link_layout(layout, workspace, *, name=None, template=None, circuit=None, profile=None, top=None, update=False):
     # Preserve the final symlink if the producer maintains a "latest" pointer.
-    layout = live_path(layout)
-    if not layout.is_file() or layout.suffix.lower() not in (".gds", ".gdsii"):
-        raise ValueError(f"Expected an existing .gds or .gdsii file: {layout}")
+    layout = layout_path(layout)
     root = workspace.expanduser().absolute()
     name = default_name(root, layout, layout.name) if name is None else name
     if not name or name in (".", "..") or Path(name).name != name:
@@ -153,7 +159,7 @@ def link_layout(layout, workspace, *, name=None, template=None, circuit=None, pr
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("layout", type=Path, help="Existing GDS file in the design run")
+    parser.add_argument("layout", type=Path, help="Existing GDS or OASIS file in the design run")
     parser.add_argument("--name", help="Workspace folder name (defaults to the layout stem)")
     parser.add_argument("--workspace", type=Path,
                         default=Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "netlens")

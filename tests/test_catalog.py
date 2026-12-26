@@ -170,3 +170,23 @@ class Catalog(unittest.TestCase):
         shutil.copy(EXAMPLE.with_name("inverter.sp"), self.run)
         self.invoke("add", self.gds, "--pdk", "template")
         self.assertIn(str(sidecar), self.invoke("info", "sample"))
+
+    def test_formats(self):
+        import gzip
+        import klayout.db as db
+        from netlens.link import link_layout
+        layout = db.Layout()
+        layout.read(str(self.gds))
+        oasis = self.run / "example.oas"
+        layout.write(str(oasis))
+        for ext in (".GDS2", ".gds.gz", ".oas", ".oasis", ".oas.gz"):
+            with self.subTest(ext=ext):
+                path = self.run / ("layout" + ext)
+                data = oasis.read_bytes() if ext.startswith(".o") else self.original
+                path.write_bytes(gzip.compress(data) if ext.endswith(".gz") else data)
+                self.invoke("add", path, "--pdk", "template")
+                for link in (catalog.target("layout"), link_layout(path, self.base / ext)):
+                    readback = db.Layout()
+                    readback.read(str(link))
+                    self.assertEqual(readback.top_cell().name, "INV")
+                self.invoke("remove", "layout")

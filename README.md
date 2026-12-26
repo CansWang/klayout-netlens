@@ -46,7 +46,7 @@ Conda supplies the Python layout engine for checks. Install desktop KLayout sepa
 
 ## Add a layout once and open it from anywhere
 
-**TL;DR** Run `netlens add` with a GDS file and a required `--pdk` profile. The first add creates a private, Git-ignored `.netlens/` catalog in the installed checkout. Only layouts you add appear there.
+**TL;DR** Run `netlens add` with a GDS or OASIS layout (`.gds`, `.gdsii`, `.gds2`, `.oas`, `.oasis`, optionally gzipped) and a required `--pdk` profile. The first add creates a private, Git-ignored `.netlens/` catalog in the installed checkout. Only layouts you add appear there.
 
 Try this from the repository root in the activated environment.
 
